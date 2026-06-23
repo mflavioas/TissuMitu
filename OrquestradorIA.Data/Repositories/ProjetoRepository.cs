@@ -30,6 +30,28 @@ public class ProjetoRepository : IProjetoRepository
         return await connection.QueryAsync<Projeto>(sql);
     }
 
+    public async Task<IEnumerable<ProjetoTelemetriaDto>> ObterTodosComTelemetriaAsync()
+    {
+        using var connection = CreateConnection();
+        var sql = @"
+            SELECT 
+                p.Id, p.Nome, p.Status, p.DataCriacao,
+                COALESCE(SUM(c.TotalTokens), 0) AS TotalTokensConsumidos,
+                COALESCE(SUM(c.TempoExecucaoMs), 0) AS TempoTotalProcessamentoIAs,
+                COUNT(c.Id) AS QuantidadeInteracoes
+            FROM Projetos p
+            LEFT JOIN ChatHistory c ON p.Id = c.ProjetoId
+            GROUP BY p.Id, p.Nome, p.Status, p.DataCriacao";
+
+        var result = await connection.QueryAsync<Projeto, int, long, int, ProjetoTelemetriaDto>(
+            sql,
+            (projeto, totalTokens, tempoMs, intCount) => new ProjetoTelemetriaDto(projeto, totalTokens, tempoMs, intCount),
+            splitOn: "TotalTokensConsumidos"
+        );
+
+        return result;
+    }
+
     public async Task InserirAsync(Projeto projeto)
     {
         using var connection = CreateConnection();

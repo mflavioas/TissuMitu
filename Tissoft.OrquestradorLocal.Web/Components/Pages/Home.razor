@@ -1,6 +1,7 @@
 @page "/"
 @using OrquestradorIA.Data.Domain
 @using OrquestradorIA.Data.Repositories
+@using OrquestradorIA.Data.Services
 @inject IProjetoRepository ProjetoRepository
 @inject NavigationManager NavigationManager
 
@@ -30,17 +31,57 @@
     }
     else
     {
+        var totalProjetos = projetos.Count();
+        var totalTokensGeral = projetos.Sum(p => p.TotalTokensConsumidos);
+        var tempoHumanoPoupado = RoiCalculator.CalcularHorasPoupadas(totalTokensGeral);
+
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card text-white bg-dark shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">📊 Projetos Ativos</h5>
+                        <h3 class="card-text">@totalProjetos</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-dark shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">🪙 Tokens Totais Gerados</h5>
+                        <h3 class="card-text">@totalTokensGeral.ToString("N0")</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-dark shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">⏱️ Tempo Humano Poupado</h5>
+                        <h3 class="card-text">@tempoHumanoPoupado</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="row g-4">
-            @foreach (var projeto in projetos)
+            @foreach (var dto in projetos)
             {
                 <div class="col-md-4">
-                    <div class="card h-100 shadow-sm" style="cursor: pointer;" @onclick="() => AbrirProjeto(projeto.Id)">
+                    <div class="card h-100 shadow-sm" style="cursor: pointer;" @onclick="() => AbrirProjeto(dto.Projeto.Id)">
                         <div class="card-body">
-                            <h5 class="card-title">@projeto.Nome</h5>
-                            <h6 class="card-subtitle mb-2 text-muted">@projeto.DataCriacao.ToLocalTime().ToString("g")</h6>
+                            <h5 class="card-title">@dto.Projeto.Nome</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">@dto.Projeto.DataCriacao.ToLocalTime().ToString("g")</h6>
                             <p class="card-text mt-3">
-                                <span class="badge @ObterClasseBadge(projeto.Status)">@projeto.Status</span>
+                                <span class="badge @ObterClasseBadge(dto.Projeto.Status)">@dto.Projeto.Status</span>
                             </p>
+                            <div class="text-muted small border-top pt-2 mt-2">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>Interações: @dto.QuantidadeInteracoes</span>
+                                    <span>Processamento: @(dto.TempoTotalProcessamentoIAs / 1000.0) segundos</span>
+                                </div>
+                                <div>
+                                    <span>Custo (Tokens): @dto.TotalTokensConsumidos.ToString("N0")</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -50,7 +91,7 @@
 </div>
 
 @code {
-    private IEnumerable<Projeto>? projetos;
+    private IEnumerable<ProjetoTelemetriaDto>? projetos;
 
     protected override async Task OnInitializedAsync()
     {
@@ -59,7 +100,7 @@
 
     private async Task CarregarProjetos()
     {
-        projetos = await ProjetoRepository.ObterTodosAsync();
+        projetos = await ProjetoRepository.ObterTodosComTelemetriaAsync();
     }
 
     private async Task CriarNovoProjeto()
