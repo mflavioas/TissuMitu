@@ -57,3 +57,4 @@ O Que Você Deve Construir:
 
 Entregáveis Exigidos:
 O código do novo DTO LlmExecutionResult, as refatorações do LLM Client e Repositório Dapper, a implementação completa do ICodeReviewService, e o snippet C#/Razor mostrando como exibir as métricas nos balões de chat.
+Atualizaçao da documentação readme.md com estas novas funcionalidades.

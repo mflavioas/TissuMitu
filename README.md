@@ -13,6 +13,8 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 - **Gestão de Conhecimento (BaGet):** Permite sincronizar pacotes internos (`NuGet`/`BaGet`) e gerar manifestos técnicos usando IA para reutilização arquitetural.
 - **Sala de Guerra (Workspace):** Interface estilo chat para interagir continuamente com o arquiteto virtual. Inclui histórico mantido via SQLite.
 - **Visualizador Markdown Integrado:** Lê dinamicamente os manifestos `.md` gerados e permite visualizá-los diretamente no Front-end sem sair do chat.
+- **Observabilidade de LLMs:** Rastreamento em tempo real do tempo de execução e consumo exato de tokens (Prompt vs Completion) de cada requisição diretamente no SQLite.
+- **Loop Reverso de QA:** Ferramenta integrada de auditoria automatizada que permite ao desenvolvedor validar o código-fonte final contra as especificações `.md` geradas, recebendo feedback rigoroso do Arquiteto Virtual sobre coesão, Clean Architecture e cumprimento de escopo.
 
 ## 🛠️ Tecnologias Utilizadas
 

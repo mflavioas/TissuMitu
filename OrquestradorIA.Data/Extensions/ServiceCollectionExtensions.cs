@@ -71,6 +71,7 @@ public static class ServiceCollectionExtensions
         // Registrar Serviços da Fase Final (Épico 5)
         services.AddScoped<ISpecFactoryService, SpecFactoryService>();
         services.AddScoped<IChatInteractionService, ChatInteractionService>();
+        services.AddScoped<ICodeReviewService, CodeReviewService>();
 
         return services;
     }

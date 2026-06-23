@@ -166,7 +166,8 @@
             var userPrompt = $"Pacote: {pacoteSelecionado}\nSnippet:\n```csharp\n{snippetInput}\n```";
 
             // Gera o manifesto via IA
-            var markdownGerado = await LlmApiClient.GenerateTextAsync(systemPrompt, userPrompt);
+            var llmResult = await LlmApiClient.GenerateTextAsync(systemPrompt, userPrompt);
+            var markdownGerado = llmResult.TextoResposta;
 
             // Salva no FileSystem
             var workspaceSettings = WorkspaceOptions.Value;

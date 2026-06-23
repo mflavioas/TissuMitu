@@ -36,7 +36,8 @@ Com base na Intenção do Usuário e no Contexto do Projeto, gere a Spec corresp
 # Manifesto Aprovado
 {manifestoContent}";
 
-            var llmResponse = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: false);
+            var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: false);
+            var llmResponse = llmResult.TextoResposta;
 
             var manifestoFileName = Path.GetFileNameWithoutExtension(manifestoPath);
             var specRelativePath = Path.Combine(

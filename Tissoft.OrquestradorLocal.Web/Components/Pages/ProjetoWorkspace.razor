@@ -4,6 +4,7 @@
 @using OrquestradorIA.Data.Services
 @inject IChatHistoryRepository ChatHistoryRepository
 @inject IChatInteractionService ChatInteractionService
+@inject ICodeReviewService CodeReviewService
 @inject IProjetoRepository ProjetoRepository
 @inject NavigationManager NavigationManager
 
@@ -16,6 +17,9 @@
             <i class="bi bi-briefcase me-2"></i>Workspace: @projeto?.Nome
         </h4>
         <div>
+            <button class="btn btn-outline-warning btn-sm me-2" @onclick="AbrirModalAuditoria">
+                <i class="bi bi-shield-check me-1"></i>Auditar Arquivo Fonte
+            </button>
             <button class="btn btn-outline-info btn-sm me-2" @onclick="AbrirDocumentacao">
                 <i class="bi bi-file-earmark-text me-1"></i>📄 Ver Documentação
             </button>
@@ -53,13 +57,20 @@
                 @foreach (var msg in mensagens)
                 {
                     var isUser = msg.Role.Equals("user", StringComparison.OrdinalIgnoreCase);
+                    var isAudit = msg.Role.Equals("system_qa", StringComparison.OrdinalIgnoreCase);
                     <div class="d-flex @(isUser ? "justify-content-end" : "justify-content-start")">
                         <div class="p-3 rounded shadow-sm" 
-                             style="max-width: 75%; @(isUser ? "background-color: #0d6efd; color: white;" : "background-color: #ffffff; border: 1px solid #dee2e6;")">
+                             style="max-width: 75%; @(isUser ? "background-color: #0d6efd; color: white;" : isAudit ? "background-color: #fff3cd; border: 1px solid #ffecb5;" : "background-color: #ffffff; border: 1px solid #dee2e6;")">
                             <div class="mb-1" style="font-size: 0.85rem; opacity: 0.8;">
-                                <strong>@(isUser ? "Você" : "Arquiteto (IA)")</strong> - @msg.Timestamp.ToLocalTime().ToString("HH:mm")
+                                <strong>@(isUser ? "Você" : isAudit ? "Auditor QA (IA)" : "Arquiteto (IA)")</strong> - @msg.Timestamp.ToLocalTime().ToString("HH:mm")
                             </div>
                             <div style="white-space: pre-wrap;">@msg.Conteudo</div>
+                            @if (!isUser && msg.TempoExecucaoMs.HasValue)
+                            {
+                                <div class="mt-2 text-muted small" style="font-size: 0.75rem;">
+                                    ⏱️ @(msg.TempoExecucaoMs.Value / 1000.0)s | 🪙 Tokens: @msg.PromptTokens / @msg.CompletionTokens (Total: @msg.TotalTokens)
+                                </div>
+                            }
                         </div>
                     </div>
                 }
@@ -108,6 +119,36 @@
 
 <MarkdownViewerOffcanvas @ref="viewerOffcanvas" />
 
+@if (showAuditModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Auditar Arquivo Fonte</h5>
+                    <button type="button" class="btn-close" @onclick="FecharModalAuditoria"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Caminho do Arquivo C# (.cs)</label>
+                        <input type="text" class="form-control" @bind="auditCodeFilePath" placeholder="C:\WorkspaceIA\Projeto\Servico.cs" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Caminho da Especificação (.md)</label>
+                        <input type="text" class="form-control" @bind="auditSpecFilePath" placeholder="C:\WorkspaceIA\Projeto\Specs\spec.md" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="FecharModalAuditoria">Cancelar</button>
+                    <button type="button" class="btn btn-warning" @onclick="ExecutarAuditoria" disabled="@isProcessing">
+                        <i class="bi bi-shield-check me-1"></i>Auditar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter]
     public string ProjetoId { get; set; } = string.Empty;
@@ -118,6 +159,50 @@
     private bool isProcessing = false;
     private bool isPlanningPhase = true; // Controla se o Gatekeeper está ativo
     private MarkdownViewerOffcanvas? viewerOffcanvas;
+
+    private bool showAuditModal = false;
+    private string auditCodeFilePath = string.Empty;
+    private string auditSpecFilePath = string.Empty;
+
+    private void AbrirModalAuditoria()
+    {
+        showAuditModal = true;
+    }
+
+    private void FecharModalAuditoria()
+    {
+        showAuditModal = false;
+    }
+
+    private async Task ExecutarAuditoria()
+    {
+        if (string.IsNullOrWhiteSpace(auditCodeFilePath) || string.IsNullOrWhiteSpace(auditSpecFilePath))
+            return;
+
+        showAuditModal = false;
+        isProcessing = true;
+        StateHasChanged();
+
+        try
+        {
+            await CodeReviewService.ReviewCodeAgainstSpecAsync(ProjetoId, auditCodeFilePath, auditSpecFilePath);
+            await CarregarHistorico();
+        }
+        catch (Exception ex)
+        {
+            mensagens?.Add(new ChatHistory
+            {
+                Role = "system_qa",
+                Conteudo = $"Ocorreu um erro na auditoria: {ex.Message}",
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        finally
+        {
+            isProcessing = false;
+            StateHasChanged();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

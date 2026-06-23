@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
 using OrquestradorIA.Data.Configuration;
+using OrquestradorIA.Data.Domain;
 
 namespace OrquestradorIA.Data.Services;
 
@@ -19,8 +20,10 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         _settings = options.Value;
     }
 
-    public async Task<string> GenerateTextAsync(string systemPrompt, string userPrompt, bool requireJsonFormat = false)
+    public async Task<LlmExecutionResult> GenerateTextAsync(string systemPrompt, string userPrompt, bool requireJsonFormat = false)
     {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        
         var finalSystemPrompt = systemPrompt;
         if (_settings.UseThink)
         {
@@ -66,13 +69,24 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
 
         var responseString = await response.Content.ReadAsStringAsync();
         using var jsonDoc = JsonDocument.Parse(responseString);
+        stopwatch.Stop();
+
+        string textoResposta = string.Empty;
+        int promptTokens = 0;
+        int completionTokens = 0;
+        int totalTokens = 0;
 
         if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
             if (jsonDoc.RootElement.TryGetProperty("response", out var responseProp))
             {
-                return responseProp.GetString() ?? string.Empty;
+                textoResposta = responseProp.GetString() ?? string.Empty;
             }
+            if (jsonDoc.RootElement.TryGetProperty("prompt_eval_count", out var pCount))
+                promptTokens = pCount.GetInt32();
+            if (jsonDoc.RootElement.TryGetProperty("eval_count", out var eCount))
+                completionTokens = eCount.GetInt32();
+            totalTokens = promptTokens + completionTokens;
         }
         else // LMStudio
         {
@@ -83,13 +97,22 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
                 {
                     if (messageProp.TryGetProperty("content", out var contentProp))
                     {
-                        return contentProp.GetString() ?? string.Empty;
+                        textoResposta = contentProp.GetString() ?? string.Empty;
                     }
                 }
             }
+            if (jsonDoc.RootElement.TryGetProperty("usage", out var usageProp))
+            {
+                if (usageProp.TryGetProperty("prompt_tokens", out var pToken))
+                    promptTokens = pToken.GetInt32();
+                if (usageProp.TryGetProperty("completion_tokens", out var cToken))
+                    completionTokens = cToken.GetInt32();
+                if (usageProp.TryGetProperty("total_tokens", out var tToken))
+                    totalTokens = tToken.GetInt32();
+            }
         }
 
-        return string.Empty;
+        return new LlmExecutionResult(textoResposta, promptTokens, completionTokens, totalTokens, stopwatch.ElapsedMilliseconds);
     }
 
     public async Task<float[]> GenerateEmbeddingAsync(string text)

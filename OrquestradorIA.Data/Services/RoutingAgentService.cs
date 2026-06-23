@@ -39,7 +39,8 @@ Você deve retornar ESTRITAMENTE um JSON no seguinte formato (e nada mais):
     ""Analise"": ""Sua análise breve e direta justificando as escolhas.""
 }}";
 
-        var responseJson = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: true);
+        var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: true);
+        var responseJson = llmResult.TextoResposta;
 
         if (string.IsNullOrWhiteSpace(responseJson))
         {

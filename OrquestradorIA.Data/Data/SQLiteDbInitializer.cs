@@ -35,6 +35,10 @@ public class SQLiteDbInitializer
                 Role TEXT NOT NULL,
                 Conteudo TEXT NOT NULL,
                 Timestamp DATETIME NOT NULL,
+                TempoExecucaoMs INTEGER,
+                PromptTokens INTEGER,
+                CompletionTokens INTEGER,
+                TotalTokens INTEGER,
                 FOREIGN KEY (ProjetoId) REFERENCES Projetos (Id)
             );
         ";
@@ -51,5 +55,20 @@ public class SQLiteDbInitializer
         connection.Execute(createProjetosTable);
         connection.Execute(createChatHistoryTable);
         connection.Execute(createCatalogoReusoTable);
+
+        // Auto-migrate ChatHistory for new observability columns
+        var alterColumns = new[] { "TempoExecucaoMs", "PromptTokens", "CompletionTokens", "TotalTokens" };
+        foreach (var col in alterColumns)
+        {
+            try
+            {
+                connection.Execute($"ALTER TABLE ChatHistory ADD COLUMN {col} INTEGER;");
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 1)
+            {
+                // ErrorCode 1 is usually "duplicate column name" in SQLite when doing ALTER TABLE ADD COLUMN
+                // We ignore it since the column already exists.
+            }
+        }
     }
 }

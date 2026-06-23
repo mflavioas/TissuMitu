@@ -75,18 +75,22 @@ public class ChatInteractionService : IChatInteractionService
 
         // 5. Chamar a IA
         var systemPrompt = systemPromptBuilder.ToString();
-        var llmResponse = await _llmClient.GenerateTextAsync(systemPrompt, userMessage, requireJsonFormat: false);
+        var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userMessage, requireJsonFormat: false);
 
-        // 6. Gravar a resposta da IA no SQLite (Role: "assistant")
+        // 6. Gravar a resposta da IA no SQLite (Role: "assistant") e as métricas
         var assistantChat = new ChatHistory
         {
             ProjetoId = projetoId,
             Role = "assistant",
-            Conteudo = llmResponse
+            Conteudo = llmResult.TextoResposta,
+            TempoExecucaoMs = llmResult.TempoExecucaoMs,
+            PromptTokens = llmResult.PromptTokens,
+            CompletionTokens = llmResult.CompletionTokens,
+            TotalTokens = llmResult.TotalTokens
         };
         await _chatHistoryRepository.InserirAsync(assistantChat);
 
         // 7. Retornar a resposta para a tela
-        return llmResponse;
+        return llmResult.TextoResposta;
     }
 }

@@ -55,3 +55,4 @@ O Que Você Deve Construir:
 
 Entregáveis Exigidos:
 Imprima o código completo da nova query SQL otimizada no IProjetoRepository, a classe utilitária de cálculo de ROI e a estrutura HTML/C# atualizada do componente Home.razor utilizando os novos DTOs.
+Atualizaçao da documentação readme.md com estas novas funcionalidades.

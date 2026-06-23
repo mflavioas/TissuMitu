@@ -37,8 +37,8 @@ public class ChatHistoryRepository : IChatHistoryRepository
     {
         using var connection = CreateConnection();
         var sql = @"
-            INSERT INTO ChatHistory (Id, ProjetoId, Role, Conteudo, Timestamp)
-            VALUES (@Id, @ProjetoId, @Role, @Conteudo, @Timestamp);";
+            INSERT INTO ChatHistory (Id, ProjetoId, Role, Conteudo, Timestamp, TempoExecucaoMs, PromptTokens, CompletionTokens, TotalTokens)
+            VALUES (@Id, @ProjetoId, @Role, @Conteudo, @Timestamp, @TempoExecucaoMs, @PromptTokens, @CompletionTokens, @TotalTokens);";
         await connection.ExecuteAsync(sql, chat);
     }
 }
