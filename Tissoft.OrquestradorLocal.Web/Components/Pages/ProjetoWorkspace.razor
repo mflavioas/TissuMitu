@@ -1,0 +1,221 @@
+@page "/workspace/{ProjetoId}"
+@using OrquestradorIA.Data.Domain
+@using OrquestradorIA.Data.Repositories
+@using OrquestradorIA.Data.Services
+@inject IChatHistoryRepository ChatHistoryRepository
+@inject IChatInteractionService ChatInteractionService
+@inject IProjetoRepository ProjetoRepository
+@inject NavigationManager NavigationManager
+
+<PageTitle>Sala de Guerra - Workspace</PageTitle>
+
+<div class="d-flex flex-column h-100" style="height: calc(100vh - 60px);">
+    <!-- Cabeçalho -->
+    <div class="p-3 bg-white border-bottom shadow-sm d-flex justify-content-between align-items-center">
+        <h4 class="mb-0 text-primary">
+            <i class="bi bi-briefcase me-2"></i>Workspace: @projeto?.Nome
+        </h4>
+        <div>
+            <button class="btn btn-outline-info btn-sm me-2" @onclick="AbrirDocumentacao">
+                <i class="bi bi-file-earmark-text me-1"></i>📄 Ver Documentação
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="VoltarDashboard">
+                <i class="bi bi-arrow-left me-1"></i>Voltar ao Dashboard
+            </button>
+        </div>
+    </div>
+
+    <!-- Área de Mensagens (Histórico) ou Gatekeeper -->
+    <div class="flex-grow-1 p-4 overflow-auto bg-light d-flex flex-column" style="gap: 1rem;">
+        @if (isPlanningPhase)
+        {
+            <GatekeeperPanel ProjetoId="@ProjetoId" OnPlanApproved="TerminarPlanejamento" />
+        }
+        else
+        {
+            @if (mensagens == null)
+            {
+                <div class="d-flex justify-content-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Carregando...</span>
+                    </div>
+                </div>
+            }
+            else if (!mensagens.Any() && !isProcessing)
+            {
+                <div class="text-center text-muted my-5">
+                    <i class="bi bi-chat-dots" style="font-size: 2rem;"></i>
+                    <p class="mt-2">Nenhuma mensagem ainda. Inicie a conversa!</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var msg in mensagens)
+                {
+                    var isUser = msg.Role.Equals("user", StringComparison.OrdinalIgnoreCase);
+                    <div class="d-flex @(isUser ? "justify-content-end" : "justify-content-start")">
+                        <div class="p-3 rounded shadow-sm" 
+                             style="max-width: 75%; @(isUser ? "background-color: #0d6efd; color: white;" : "background-color: #ffffff; border: 1px solid #dee2e6;")">
+                            <div class="mb-1" style="font-size: 0.85rem; opacity: 0.8;">
+                                <strong>@(isUser ? "Você" : "Arquiteto (IA)")</strong> - @msg.Timestamp.ToLocalTime().ToString("HH:mm")
+                            </div>
+                            <div style="white-space: pre-wrap;">@msg.Conteudo</div>
+                        </div>
+                    </div>
+                }
+            }
+
+            <!-- Loading Spinner -->
+            @if (isProcessing)
+            {
+                <div class="d-flex justify-content-start">
+                    <div class="p-3 rounded shadow-sm bg-white border" style="max-width: 75%;">
+                        <div class="d-flex align-items-center text-muted">
+                            <div class="spinner-grow spinner-grow-sm me-2 text-primary" role="status"></div>
+                            <div class="spinner-grow spinner-grow-sm me-2 text-primary" role="status" style="animation-delay: 0.2s"></div>
+                            <div class="spinner-grow spinner-grow-sm me-2 text-primary" role="status" style="animation-delay: 0.4s"></div>
+                            <span>A IA está pensando...</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <!-- Área de Input (Rodapé) - Só mostrar se NÃO estiver planejando -->
+    @if (!isPlanningPhase)
+    {
+        <div class="p-3 bg-white border-top">
+            <div class="input-group">
+                <textarea class="form-control" 
+                          placeholder="Descreva sua intenção para este projeto..." 
+                          rows="2" 
+                          @bind="novaMensagem"
+                          @bind:event="oninput"
+                          @onkeydown="HandleKeyDown"
+                          disabled="@isProcessing"
+                          style="resize: none;"></textarea>
+                <button class="btn btn-primary px-4" 
+                        type="button" 
+                        @onclick="EnviarMensagem" 
+                        disabled="@(string.IsNullOrWhiteSpace(novaMensagem) || isProcessing)">
+                    <i class="bi bi-send-fill me-1"></i>Enviar
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<MarkdownViewerOffcanvas @ref="viewerOffcanvas" />
+
+@code {
+    [Parameter]
+    public string ProjetoId { get; set; } = string.Empty;
+
+    private Projeto? projeto;
+    private List<ChatHistory>? mensagens;
+    private string novaMensagem = string.Empty;
+    private bool isProcessing = false;
+    private bool isPlanningPhase = true; // Controla se o Gatekeeper está ativo
+    private MarkdownViewerOffcanvas? viewerOffcanvas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Tenta carregar o projeto para exibir o nome
+        var projetos = await ProjetoRepository.ObterTodosAsync();
+        projeto = projetos.FirstOrDefault(p => p.Id == ProjetoId);
+
+        if (projeto == null)
+        {
+            // Fallback se não encontrou
+            projeto = new Projeto { Id = ProjetoId, Nome = "Projeto Desconhecido" };
+        }
+
+        await CarregarHistorico();
+        
+        // Se já tem histórico, provavelmente já passou do planejamento
+        if (mensagens != null && mensagens.Any())
+        {
+            isPlanningPhase = false;
+        }
+    }
+
+    private async Task TerminarPlanejamento()
+    {
+        isPlanningPhase = false;
+        await CarregarHistorico();
+        StateHasChanged();
+    }
+
+    private async Task CarregarHistorico()
+    {
+        var historico = await ChatHistoryRepository.ObterPorProjetoAsync(ProjetoId);
+        mensagens = historico.ToList();
+    }
+
+    private async Task EnviarMensagem()
+    {
+        if (string.IsNullOrWhiteSpace(novaMensagem) || isProcessing)
+            return;
+
+        var userMsg = novaMensagem.Trim();
+        novaMensagem = string.Empty; // Limpa input
+        isProcessing = true;
+
+        // Adiciona mensagem do usuário instantaneamente na tela
+        mensagens?.Add(new ChatHistory
+        {
+            Role = "user",
+            Conteudo = userMsg,
+            Timestamp = DateTime.UtcNow
+        });
+        
+        StateHasChanged(); // Renderiza balão do usuário e spinner
+
+        // Chamada Assíncrona para a IA
+        try
+        {
+            // Chama a IA (O serviço já salva no banco)
+            await ChatInteractionService.SendProjectMessageAsync(ProjetoId, userMsg);
+            
+            // Recarrega o histórico atualizado do banco
+            await CarregarHistorico();
+        }
+        catch (Exception ex)
+        {
+            mensagens?.Add(new ChatHistory
+            {
+                Role = "assistant",
+                Conteudo = $"Ocorreu um erro ao comunicar com a IA: {ex.Message}",
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        finally
+        {
+            isProcessing = false;
+            StateHasChanged(); // Renderiza resposta da IA e esconde spinner
+        }
+    }
+
+    private async Task HandleKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        // Enviar com Ctrl+Enter ou apenas Enter (sem Shift)
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await EnviarMensagem();
+        }
+    }
+
+    private void VoltarDashboard()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+
+    private async Task AbrirDocumentacao()
+    {
+        if (viewerOffcanvas != null)
+        {
+            await viewerOffcanvas.OpenAsync(ProjetoId);
+        }
+    }
+}

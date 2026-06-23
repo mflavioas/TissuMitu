@@ -1,0 +1,136 @@
+@using Markdig
+@using System.IO
+@using OrquestradorIA.Data.Services
+@using OrquestradorIA.Data.Configuration
+@using Microsoft.Extensions.Options
+
+@inject IFileSystemService FileSystemService
+@inject IOptions<WorkspaceSettings> WorkspaceOptions
+
+@if (isOpen)
+{
+    <div class="offcanvas offcanvas-end show d-block shadow" tabindex="-1" style="width: 50vw;">
+        <div class="offcanvas-header bg-light border-bottom">
+            <h5 class="offcanvas-title"><i class="bi bi-filetype-md me-2"></i>Documentação do Projeto</h5>
+            <button type="button" class="btn-close text-reset" aria-label="Close" @onclick="Close"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column">
+            
+            <div class="mb-3">
+                <label for="fileSelect" class="form-label fw-bold">Selecione o arquivo para leitura:</label>
+                <select id="fileSelect" class="form-select" value="@selectedFileName" @onchange="OnSelectionChanged">
+                    <option value="" disabled>-- Selecione um arquivo .md --</option>
+                    @foreach (var file in availableFiles)
+                    {
+                        <option value="@file">@file</option>
+                    }
+                </select>
+            </div>
+
+            <div class="flex-grow-1 overflow-auto bg-white border p-3 rounded shadow-sm">
+                @if (isLoading)
+                {
+                    <div class="d-flex justify-content-center my-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Lendo arquivo...</span>
+                        </div>
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(htmlContent))
+                {
+                    <div class="markdown-body">
+                        @((MarkupString)htmlContent)
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center text-muted my-4">
+                        Selecione um documento acima para exibir o conteúdo.
+                    </div>
+                }
+            </div>
+            
+        </div>
+    </div>
+    <div class="offcanvas-backdrop fade show" @onclick="Close"></div>
+}
+
+@code {
+    private bool isOpen = false;
+    private string projetoId = string.Empty;
+    private List<string> availableFiles = new();
+    private string selectedFileName = string.Empty;
+    private string htmlContent = string.Empty;
+    private bool isLoading = false;
+
+    // Pipeline customizado do Markdig para suportar tabelas, listas, etc.
+    private MarkdownPipeline pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+
+    public async Task OpenAsync(string id)
+    {
+        projetoId = id;
+        isOpen = true;
+        selectedFileName = string.Empty;
+        htmlContent = string.Empty;
+        availableFiles.Clear();
+        
+        await CarregarListaArquivosAsync();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        isOpen = false;
+        StateHasChanged();
+    }
+
+    private async Task CarregarListaArquivosAsync()
+    {
+        var settings = WorkspaceOptions.Value;
+        var projectPath = Path.Combine(settings.BasePath, settings.ProjectsDirectoryName, projetoId);
+        
+        // Usar método do FileSystem para listar arquivos (inclui os da pasta Specs se houver)
+        var arquivosBase = await FileSystemService.GetFilesAsync(projectPath, "*.md");
+        
+        var specsPath = Path.Combine(projectPath, "Specs");
+        var arquivosSpecs = await FileSystemService.GetFilesAsync(specsPath, "*.md");
+
+        var todos = arquivosBase.Concat(arquivosSpecs).ToList();
+        
+        foreach (var file in todos)
+        {
+            // Guarda o caminho relativo ao base path para simplificar o dropdown, ou apenas o nome
+            availableFiles.Add(file);
+        }
+    }
+
+    private async Task OnSelectionChanged(ChangeEventArgs e)
+    {
+        selectedFileName = e.Value?.ToString() ?? string.Empty;
+        if (!string.IsNullOrEmpty(selectedFileName))
+        {
+            await CarregarArquivoAsync(selectedFileName);
+        }
+    }
+
+    private async Task CarregarArquivoAsync(string filePath)
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var rawMarkdown = await FileSystemService.ReadTextAsync(filePath);
+            htmlContent = Markdown.ToHtml(rawMarkdown, pipeline);
+        }
+        catch (Exception ex)
+        {
+            htmlContent = $"<div class='alert alert-danger'>Erro ao ler arquivo: {ex.Message}</div>";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+}

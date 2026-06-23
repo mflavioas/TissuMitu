@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Options;
+using OrquestradorIA.Data.Configuration;
+
+namespace OrquestradorIA.Data.Services;
+
+public class SpecFactoryService : ISpecFactoryService
+{
+    private readonly ILLMApiClient _llmClient;
+    private readonly IFileSystemService _fileSystem;
+    private readonly WorkspaceSettings _workspaceSettings;
+
+    public SpecFactoryService(ILLMApiClient llmClient, IFileSystemService fileSystem, IOptions<WorkspaceSettings> workspaceOptions)
+    {
+        _llmClient = llmClient;
+        _fileSystem = fileSystem;
+        _workspaceSettings = workspaceOptions.Value;
+    }
+
+    public async Task<List<string>> GenerateSpecsAsync(string projetoId, string userIntent, string projectContext, List<string> approvedManifestosPaths)
+    {
+        var generatedSpecsPaths = new List<string>();
+
+        foreach (var manifestoPath in approvedManifestosPaths)
+        {
+            var manifestoContent = await _fileSystem.ReadTextAsync(manifestoPath);
+
+            var systemPrompt = $@"Você é um Desenvolvedor Sênior responsável por criar a especificação técnica detalhada.
+Com base na Intenção do Usuário e no Contexto do Projeto, gere a Spec correspondente a ESTE Manifesto específico.
+
+# Contexto do Projeto
+{projectContext}
+
+# Manifesto Aprovado
+{manifestoContent}";
+
+            var llmResponse = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: false);
+
+            var manifestoFileName = Path.GetFileNameWithoutExtension(manifestoPath);
+            var specRelativePath = Path.Combine(
+                _workspaceSettings.ProjectsDirectoryName, 
+                projetoId, 
+                "Specs", 
+                $"spec_{manifestoFileName}.md");
+            
+            var fullSpecPath = Path.Combine(_workspaceSettings.BasePath, specRelativePath);
+
+            await _fileSystem.WriteTextAsync(fullSpecPath, llmResponse);
+            generatedSpecsPaths.Add(fullSpecPath);
+        }
+
+        return generatedSpecsPaths;
+    }
+}

@@ -1,0 +1,216 @@
+@using OrquestradorIA.Data.Domain
+@using OrquestradorIA.Data.Services
+@using OrquestradorIA.Data.Configuration
+@using Microsoft.Extensions.Options
+@using System.IO
+
+@inject IStaticAnalyzerOrchestrator StaticAnalyzerOrchestrator
+@inject IRoutingAgentService RoutingAgentService
+@inject IBaGetSyncService BaGetSyncService
+@inject IGatekeeperService GatekeeperService
+@inject ISpecFactoryService SpecFactoryService
+@inject IChatInteractionService ChatInteractionService
+@inject IOptions<WorkspaceSettings> WorkspaceOptions
+@inject IFileSystemService FileSystemService
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0 text-primary"><i class="bi bi-diagram-3 me-2"></i>Gatekeeper (Plano de Voo)</h5>
+    </div>
+    <div class="card-body">
+        @if (faseAtual == FaseGatekeeper.Input)
+        {
+            <div class="mb-3">
+                <label class="form-label fw-bold">Intenção Macro do Projeto</label>
+                <textarea class="form-control" rows="4" @bind="intencaoMacro" placeholder="Ex: Criar rotina de integração de pagamentos..."></textarea>
+            </div>
+            <button class="btn btn-primary" @onclick="AnalisarAmbiente" disabled="@string.IsNullOrWhiteSpace(intencaoMacro)">
+                <i class="bi bi-search me-2"></i>Analisar Ambiente e Criar Plano
+            </button>
+        }
+        else if (faseAtual == FaseGatekeeper.Loading)
+        {
+            <div class="d-flex flex-column align-items-center justify-content-center py-5">
+                <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <h5 class="text-secondary">@loadingText</h5>
+            </div>
+        }
+        else if (faseAtual == FaseGatekeeper.PlanoDeVoo)
+        {
+            <h5 class="mb-4">Resultado da Análise</h5>
+            
+            @if (validationResult?.ManifestosValidados.Any() == true)
+            {
+                <div class="alert alert-success">
+                    <strong><i class="bi bi-check-circle-fill me-2"></i>Manifestos Validados (OK):</strong>
+                    <ul class="mb-0 mt-2">
+                        @foreach(var item in validationResult.ManifestosValidados)
+                        {
+                            <li>@item</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            @if (validationResult?.OportunidadesReuso.Any() == true)
+            {
+                <div class="alert alert-warning">
+                    <strong><i class="bi bi-exclamation-triangle-fill me-2"></i>Oportunidades de Reuso:</strong>
+                    <ul class="mb-0 mt-2">
+                        @foreach(var item in validationResult.OportunidadesReuso)
+                        {
+                            <li>@item</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            @if (validationResult?.LacunasEncontradas.Any() == true)
+            {
+                <div class="alert alert-danger">
+                    <strong><i class="bi bi-x-circle-fill me-2"></i>Lacunas Encontradas (Crítico):</strong>
+                    <ul class="mb-0 mt-2">
+                        @foreach(var item in validationResult.LacunasEncontradas)
+                        {
+                            <li>@item</li>
+                        }
+                    </ul>
+                </div>
+            }
+            
+            @if (routingResult != null && !string.IsNullOrEmpty(routingResult.Analise))
+            {
+                <div class="card bg-light mb-4">
+                    <div class="card-body">
+                        <h6><strong>Análise da IA:</strong></h6>
+                        <p class="mb-0">@routingResult.Analise</p>
+                    </div>
+                </div>
+            }
+
+            <div class="d-flex justify-content-between mt-4">
+                <button class="btn btn-outline-secondary" @onclick="VoltarFaseInput">Voltar e Refinar Intenção</button>
+                @if (validationResult?.LacunasEncontradas.Any() != true)
+                {
+                    <button class="btn btn-success" @onclick="AprovarEGerarSpecs">
+                        <i class="bi bi-play-fill me-2"></i>Aprovar e Gerar Specs
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string ProjetoId { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnPlanApproved { get; set; }
+
+    private enum FaseGatekeeper { Input, Loading, PlanoDeVoo }
+    private FaseGatekeeper faseAtual = FaseGatekeeper.Input;
+    
+    private string intencaoMacro = string.Empty;
+    private string loadingText = string.Empty;
+
+    private RoutingResult? routingResult;
+    private GatekeeperValidationResult? validationResult;
+
+    private async Task AnalisarAmbiente()
+    {
+        faseAtual = FaseGatekeeper.Loading;
+        var workspaceSettings = WorkspaceOptions.Value;
+        
+        // Setup caminhos
+        var projectOutputPath = Path.Combine(workspaceSettings.BasePath, workspaceSettings.ProjectsDirectoryName, ProjetoId);
+        if (!Directory.Exists(projectOutputPath))
+            Directory.CreateDirectory(projectOutputPath);
+
+        try
+        {
+            loadingText = "Lendo .csproj e .xml (Varredura)...";
+            StateHasChanged();
+            
+            // Simulando varredura no próprio BasePath para fins do exemplo
+            await StaticAnalyzerOrchestrator.RunEnvironmentScanAsync(workspaceSettings.BasePath, projectOutputPath);
+            var projectContext = await FileSystemService.ReadTextAsync(Path.Combine(projectOutputPath, "project.md"));
+            var reuseCatalog = await FileSystemService.ReadTextAsync(Path.Combine(projectOutputPath, "catalogo_reuso.md"));
+            
+            // Mock de catálogos e pacotes atuais para não falhar se os arquivos não existirem
+            projectContext = string.IsNullOrEmpty(projectContext) ? "Contexto Vazio" : projectContext;
+            reuseCatalog = string.IsNullOrEmpty(reuseCatalog) ? "Catálogo Vazio" : reuseCatalog;
+            
+            // Para o Gatekeeper: ler os manifestos disponíveis no disco (assumindo que seja apenas a lista de nomes)
+            var manifestDirectory = Path.Combine(workspaceSettings.BasePath, workspaceSettings.ManifestsDirectoryName);
+            var manifestCatalog = Directory.Exists(manifestDirectory) 
+                ? string.Join(", ", Directory.GetFiles(manifestDirectory, "*.md").Select(Path.GetFileNameWithoutExtension)) 
+                : "Nenhum manifesto disponível";
+
+            loadingText = "Buscando pacotes no BaGet...";
+            StateHasChanged();
+            var proprietaryPackages = await BaGetSyncService.GetProprietaryPackagesAsync();
+            var currentProjectNugets = new List<string> { "Tissoft.Auth" }; // Mock do csproj em um cenário real
+
+            loadingText = "Consultando IA Roteadora...";
+            StateHasChanged();
+            routingResult = await RoutingAgentService.EvaluateIntentAsync(intencaoMacro, projectContext, reuseCatalog, manifestCatalog);
+
+            loadingText = "Validando no Gatekeeper...";
+            StateHasChanged();
+            validationResult = await GatekeeperService.ValidatePlanAsync(routingResult, currentProjectNugets, proprietaryPackages);
+
+            faseAtual = FaseGatekeeper.PlanoDeVoo;
+        }
+        catch (Exception ex)
+        {
+            validationResult = new GatekeeperValidationResult
+            {
+                LacunasEncontradas = new List<string> { $"Erro na validação: {ex.Message}" }
+            };
+            faseAtual = FaseGatekeeper.PlanoDeVoo;
+        }
+    }
+
+    private async Task AprovarEGerarSpecs()
+    {
+        if (validationResult == null) return;
+        
+        faseAtual = FaseGatekeeper.Loading;
+        loadingText = "Gerando arquivos Markdown (Specs)...";
+        StateHasChanged();
+
+        try
+        {
+            var workspaceSettings = WorkspaceOptions.Value;
+            var projectOutputPath = Path.Combine(workspaceSettings.BasePath, workspaceSettings.ProjectsDirectoryName, ProjetoId);
+            var projectContext = await FileSystemService.ReadTextAsync(Path.Combine(projectOutputPath, "project.md"));
+
+            // Transformando o nome do manifesto para o caminho completo
+            var manifestDirectory = Path.Combine(workspaceSettings.BasePath, workspaceSettings.ManifestsDirectoryName);
+            var approvedManifestosPaths = validationResult.ManifestosValidados
+                .Select(m => Path.Combine(manifestDirectory, m.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? m : $"{m}.md"))
+                .ToList();
+
+            await SpecFactoryService.GenerateSpecsAsync(ProjetoId, intencaoMacro, projectContext, approvedManifestosPaths);
+
+            await ChatInteractionService.SendProjectMessageAsync(ProjetoId, "As especificações foram geradas com sucesso. Os arquivos Markdown estão salvos na pasta do projeto.");
+
+            await OnPlanApproved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            loadingText = $"Erro ao gerar specs: {ex.Message}";
+            StateHasChanged();
+            await Task.Delay(3000);
+            faseAtual = FaseGatekeeper.PlanoDeVoo;
+        }
+    }
+
+    private void VoltarFaseInput()
+    {
+        faseAtual = FaseGatekeeper.Input;
+    }
+}

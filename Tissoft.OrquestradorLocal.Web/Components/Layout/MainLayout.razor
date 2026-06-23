@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+
+<div class="page d-flex min-vh-100">
+    <div class="sidebar bg-dark text-white" style="width: 250px;">
+        <NavMenu />
+    </div>
+
+    <main class="flex-grow-1 bg-light min-vh-100">
+        <div class="top-row px-4 bg-white shadow-sm d-flex align-items-center justify-content-end" style="height: 60px;">
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div>
+
+        <article class="content px-4 py-4">
+            @Body
+        </article>
+    </main>
+</div>

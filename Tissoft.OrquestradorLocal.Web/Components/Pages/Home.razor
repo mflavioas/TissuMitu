@@ -1,0 +1,93 @@
+@page "/"
+@using OrquestradorIA.Data.Domain
+@using OrquestradorIA.Data.Repositories
+@inject IProjetoRepository ProjetoRepository
+@inject NavigationManager NavigationManager
+
+<PageTitle>Dashboard Kanban - Orquestrador SDD</PageTitle>
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="text-secondary">Meus Projetos</h2>
+        <button class="btn btn-primary" @onclick="CriarNovoProjeto">
+            <i class="bi bi-plus-circle me-2"></i>Novo Projeto (Nova Task)
+        </button>
+    </div>
+
+    @if (projetos == null)
+    {
+        <div class="d-flex justify-content-center mt-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+        </div>
+    }
+    else if (!projetos.Any())
+    {
+        <div class="alert alert-info text-center" role="alert">
+            Nenhum projeto encontrado. Clique no botão acima para criar o primeiro!
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var projeto in projetos)
+            {
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm" style="cursor: pointer;" @onclick="() => AbrirProjeto(projeto.Id)">
+                        <div class="card-body">
+                            <h5 class="card-title">@projeto.Nome</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">@projeto.DataCriacao.ToLocalTime().ToString("g")</h6>
+                            <p class="card-text mt-3">
+                                <span class="badge @ObterClasseBadge(projeto.Status)">@projeto.Status</span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IEnumerable<Projeto>? projetos;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarProjetos();
+    }
+
+    private async Task CarregarProjetos()
+    {
+        projetos = await ProjetoRepository.ObterTodosAsync();
+    }
+
+    private async Task CriarNovoProjeto()
+    {
+        var novoProjeto = new Projeto
+        {
+            Nome = $"Novo Projeto {DateTime.Now:yyyyMMddHHmmss}",
+            Status = "Ideação",
+            DataCriacao = DateTime.UtcNow
+        };
+
+        await ProjetoRepository.InserirAsync(novoProjeto);
+        NavigationManager.NavigateTo($"/workspace/{novoProjeto.Id}");
+    }
+
+    private void AbrirProjeto(string projetoId)
+    {
+        NavigationManager.NavigateTo($"/workspace/{projetoId}");
+    }
+
+    private string ObterClasseBadge(string status)
+    {
+        return status.ToLower() switch
+        {
+            "novo" or "ideação" or "ideacao" => "bg-primary",
+            "em andamento" => "bg-warning text-dark",
+            "concluído" or "concluido" => "bg-success",
+            _ => "bg-secondary"
+        };
+    }
+}
