@@ -1,8 +1,8 @@
 # Orquestrador Local SDD (Spec-Driven Development)
 
-Bem-vindo ao **Orquestrador Local SDD**, uma ferramenta desenvolvida em **.NET 8** (Blazor Server + Clean Architecture) para facilitar o desenvolvimento orientado a especificações.
+Bem-vindo ao **Orquestrador Local SDD**, uma ferramenta nativa desenvolvida em **.NET 8** (MAUI Blazor Hybrid + Clean Architecture) para facilitar o desenvolvimento orientado a especificações.
 
-Este projeto visa ajudar times a automatizar a documentação e o roteamento de código gerado por IA locais, mantendo o controle rigoroso sobre arquiteturas, injeção de dependências e reutilização de componentes corporativos. Tudo processado 100% de forma local, sem depender de nuvens externas para a inteligência.
+Este projeto visa ajudar times a automatizar a documentação e o roteamento de código gerado por IA locais, mantendo o controle rigoroso sobre arquiteturas, injeção de dependências e reutilização de componentes corporativos. Tudo processado 100% de forma local no seu Desktop, sem depender de nuvens externas para a inteligência.
 
 ## 🚀 Principais Funcionalidades
 
@@ -17,7 +17,7 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 ## 🛠️ Tecnologias Utilizadas
 
 - **C# & .NET 8**
-- **Blazor Server** (Interface dinâmica e renderizada do lado do servidor)
+- **.NET MAUI Blazor Hybrid** (Aplicativo Desktop nativo para Windows)
 - **Bootstrap 5** (Layout minimalista, focado e customizado manualmente)
 - **Dapper & SQLite** (Micro-ORM para o repositório histórico e de projetos sem a pesada carga do EF Core)
 - **Markdig** (Motor poderoso para conversão Markdown -> HTML)
@@ -25,13 +25,14 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 ## 📁 Estrutura da Solução
 
 - `OrquestradorIA.Data/`: Biblioteca Class Library contendo todos os modelos de Domínio, interfaces de Serviços (File System, Scanner, LLM, Gatekeeper) e repositórios (Dapper).
-- `Tissoft.OrquestradorLocal.Web/`: O Front-End Blazor (Web App), possuindo a Injeção de Dependências, UI Razor e integração.
+- `Tissoft.OrquestradorLocal.Desktop/`: O Front-End MAUI Blazor Hybrid (App Desktop), possuindo a Injeção de Dependências, UI nativa e componentes Web.
+- `Tissoft.OrquestradorLocal.Web/`: Projeto Web App (mantido para compatibilidade e histórico do épico anterior).
 
 ## ⚙️ Configuração Inicial
 
 1. Clone o repositório na sua máquina.
-2. Certifique-se de ter o [.NET 8 SDK](https://dotnet.microsoft.com/download) instalado.
-3. Configure o arquivo `appsettings.Development.json` no projeto Web com os seus diretórios locais:
+2. Certifique-se de ter o [.NET 8 SDK](https://dotnet.microsoft.com/download) e a carga de trabalho do MAUI (`dotnet workload install maui`) instalados no Windows.
+3. Configure o arquivo `appsettings.json` embutido no projeto Desktop com os seus diretórios locais:
 
 ```json
 {
@@ -51,9 +52,10 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
    ```bash
    dotnet build
    ```
-5. Para rodar a aplicação:
+5. Para rodar a aplicação no Windows:
+   Abra a solução no Visual Studio 2022 e execute o projeto `Tissoft.OrquestradorLocal.Desktop` ou use o CLI:
    ```bash
-   dotnet run --project Tissoft.OrquestradorLocal.Web/Tissoft.OrquestradorLocal.Web.csproj
+   dotnet build -t:Run -f net8.0-windows10.0.19041.0 Tissoft.OrquestradorLocal.Desktop/Tissoft.OrquestradorLocal.Desktop.csproj
    ```
 
 Aproveite o Orquestrador e padronize sua governança de software corporativo localmente!
