@@ -1,15 +1,28 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using OrquestradorIA.Data.Domain;
+using OrquestradorIA.Data.Repositories;
 
 namespace OrquestradorIA.Data.Services;
 
 public class XmlDocumentationScannerService : IXmlDocumentationScannerService
 {
-    public Task<string> ScanXmlDocsAsync(string xmlFilePath)
+    private readonly IEmbeddingClient _embeddingClient;
+    private readonly IReusoVectorRepository _reusoRepo;
+
+    public XmlDocumentationScannerService(
+        IEmbeddingClient embeddingClient,
+        IReusoVectorRepository reusoRepo)
+    {
+        _embeddingClient = embeddingClient;
+        _reusoRepo = reusoRepo;
+    }
+
+    public async Task<string> ScanXmlDocsAsync(string xmlFilePath)
     {
         try
         {
@@ -20,34 +33,42 @@ public class XmlDocumentationScannerService : IXmlDocumentationScannerService
 
             var doc = XDocument.Load(xmlFilePath);
             var members = doc.Descendants("member");
-
-            var sb = new StringBuilder();
+            int count = 0;
 
             foreach (var member in members)
             {
                 var nameAttribute = member.Attribute("name")?.Value;
                 var summaryNode = member.Element("summary");
 
-                if (!string.IsNullOrEmpty(nameAttribute))
+                if (!string.IsNullOrEmpty(nameAttribute) && summaryNode != null)
                 {
-                    var summaryText = summaryNode != null 
-                        ? summaryNode.Value.Trim().Replace("\n", " ").Replace("\r", "") 
-                        : "Sem documentação.";
+                    var summaryText = summaryNode.Value.Trim().Replace("\n", " ").Replace("\r", "");
+                    
+                    var textToEmbed = $"Classe: {nameAttribute}. Resumo: {summaryText}";
+                    
+                    var vector = await _embeddingClient.GenerateEmbeddingAsync(textToEmbed);
+                    
+                    if (vector != null && vector.Length > 0)
+                    {
+                        var reusoItem = new ReusoItem
+                        {
+                            Id = nameAttribute,
+                            NomeClasse = nameAttribute,
+                            Descricao = summaryText,
+                            VetorJson = JsonSerializer.Serialize(vector)
+                        };
 
-                    sb.AppendLine($"* **[{nameAttribute}]:** {summaryText}");
+                        await _reusoRepo.InserirOuAtualizarAsync(reusoItem);
+                        count++;
+                    }
                 }
             }
 
-            if (sb.Length == 0)
-            {
-                return Task.FromResult($"* Nenhum membro documentado encontrado em {Path.GetFileName(xmlFilePath)}.");
-            }
-
-            return Task.FromResult(sb.ToString());
+            return $"* {count} membros documentados vetorizados a partir de {Path.GetFileName(xmlFilePath)}.";
         }
         catch (Exception ex)
         {
-            return Task.FromResult($"* **Erro ao processar {Path.GetFileName(xmlFilePath)}:** {ex.Message}");
+            return $"* **Erro ao processar {Path.GetFileName(xmlFilePath)}:** {ex.Message}";
         }
     }
 }

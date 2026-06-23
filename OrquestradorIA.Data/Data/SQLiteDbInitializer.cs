@@ -39,7 +39,17 @@ public class SQLiteDbInitializer
             );
         ";
 
+        var createCatalogoReusoTable = @"
+            CREATE TABLE IF NOT EXISTS CatalogoReusoVetorial (
+                Id TEXT PRIMARY KEY,
+                NomeClasse TEXT NOT NULL,
+                Descricao TEXT NOT NULL,
+                VetorJson TEXT NOT NULL
+            );
+        ";
+
         connection.Execute(createProjetosTable);
         connection.Execute(createChatHistoryTable);
+        connection.Execute(createCatalogoReusoTable);
     }
 }

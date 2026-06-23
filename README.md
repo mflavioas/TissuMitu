@@ -8,6 +8,7 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 
 - **Dashboard Kanban:** Gerenciamento visual de todos os projetos em andamento, desde a ideação até a conclusão.
 - **Integração com LLM Local:** Utiliza clientes de IA compatíveis com OpenAI API rodando localmente (ex: LM Studio, Ollama).
+- **Sistema RAG Nativo:** Busca semântica ultrarrápida usando vetores e similaridade de cosseno direto no C#, armazenando tudo no SQLite sem precisar de banco vetorial externo.
 - **Gatekeeper (Validação de Plano):** Analisa o ambiente (`.csproj`, documentações XML), cruza com os manifestos internos da empresa e aprova o plano antes da geração final do código.
 - **Gestão de Conhecimento (BaGet):** Permite sincronizar pacotes internos (`NuGet`/`BaGet`) e gerar manifestos técnicos usando IA para reutilização arquitetural.
 - **Sala de Guerra (Workspace):** Interface estilo chat para interagir continuamente com o arquiteto virtual. Inclui histórico mantido via SQLite.
@@ -37,7 +38,8 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
   "LlmSettings": {
     "Provider": "LMStudio",
     "BaseUrl": "http://localhost:1234/v1",
-    "ModelName": "local-model"
+    "ModelName": "local-model",
+    "EmbeddingModelName": "nomic-embed-text"
   },
   "WorkspaceSettings": {
     "BasePath": "C:\\WorkspaceIA"

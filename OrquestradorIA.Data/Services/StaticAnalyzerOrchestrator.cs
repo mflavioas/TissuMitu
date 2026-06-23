@@ -45,20 +45,15 @@ public class StaticAnalyzerOrchestrator : IStaticAnalyzerOrchestrator
             var projectOutputPath = Path.Combine(outputWorkspacePath, "project.md");
             await _fileSystem.WriteTextAsync(projectOutputPath, projectSb.ToString());
 
-            // 2. Buscar todos os arquivos .xml de documentação (assumindo que acompanham as dlls ou estão no projeto)
+            // 2. Buscar todos os arquivos .xml de documentação e vetorizar
             var xmlFiles = Directory.GetFiles(projectDirectoryPath, "*.xml", SearchOption.AllDirectories);
-            var catalogSb = new StringBuilder();
 
             foreach (var xml in xmlFiles)
             {
-                var result = await _xmlScanner.ScanXmlDocsAsync(xml);
-                catalogSb.AppendLine(result);
-                catalogSb.AppendLine("---");
+                await _xmlScanner.ScanXmlDocsAsync(xml);
             }
 
-            // Gravar o catálogo de reuso
-            var catalogOutputPath = Path.Combine(outputWorkspacePath, "catalogo_reuso.md");
-            await _fileSystem.WriteTextAsync(catalogOutputPath, catalogSb.ToString());
+            // O arquivo catalogo_reuso.md gigante deixa de existir no disco.
         }
         catch (Exception ex)
         {

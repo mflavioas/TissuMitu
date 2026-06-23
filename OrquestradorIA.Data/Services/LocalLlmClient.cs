@@ -8,7 +8,7 @@ using OrquestradorIA.Data.Configuration;
 
 namespace OrquestradorIA.Data.Services;
 
-public class LocalLlmClient : ILLMApiClient
+public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
 {
     private readonly HttpClient _httpClient;
     private readonly LlmSettings _settings;
@@ -90,5 +90,80 @@ public class LocalLlmClient : ILLMApiClient
         }
 
         return string.Empty;
+    }
+
+    public async Task<float[]> GenerateEmbeddingAsync(string text)
+    {
+        object payload;
+        string endpoint;
+
+        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        {
+            // Assuming base URL for ollama is like http://localhost:11434/api/chat
+            // We just construct the embedding endpoint based on a standard assumption or use a separate setting
+            // Since we don't have a separate setting, let's try to derive it or hardcode the standard path
+            var baseUri = new Uri(_settings.BaseUrl);
+            endpoint = $"{baseUri.Scheme}://{baseUri.Authority}/api/embeddings";
+            
+            payload = new
+            {
+                model = _settings.EmbeddingModelName,
+                prompt = text
+            };
+        }
+        else
+        {
+            // LMStudio
+            var baseUri = new Uri(_settings.BaseUrl);
+            endpoint = $"{baseUri.Scheme}://{baseUri.Authority}/v1/embeddings";
+
+            payload = new
+            {
+                model = _settings.EmbeddingModelName,
+                input = text
+            };
+        }
+
+        var jsonPayload = JsonSerializer.Serialize(payload, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
+        var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync(endpoint, content);
+        response.EnsureSuccessStatusCode();
+
+        var responseString = await response.Content.ReadAsStringAsync();
+        using var jsonDoc = JsonDocument.Parse(responseString);
+
+        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        {
+            if (jsonDoc.RootElement.TryGetProperty("embedding", out var embeddingProp))
+            {
+                var length = embeddingProp.GetArrayLength();
+                var result = new float[length];
+                for (int i = 0; i < length; i++)
+                {
+                    result[i] = embeddingProp[i].GetSingle();
+                }
+                return result;
+            }
+        }
+        else // LMStudio
+        {
+            if (jsonDoc.RootElement.TryGetProperty("data", out var dataProp) && dataProp.GetArrayLength() > 0)
+            {
+                var firstData = dataProp[0];
+                if (firstData.TryGetProperty("embedding", out var embeddingProp))
+                {
+                    var length = embeddingProp.GetArrayLength();
+                    var result = new float[length];
+                    for (int i = 0; i < length; i++)
+                    {
+                        result[i] = embeddingProp[i].GetSingle();
+                    }
+                    return result;
+                }
+            }
+        }
+
+        return Array.Empty<float>();
     }
 }

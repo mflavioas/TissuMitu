@@ -57,7 +57,12 @@ public static class ServiceCollectionExtensions
         // Registrar Serviços do Motor de Inferência e Roteamento (Épico 3)
         // Requer configuração no appsettings.json ou via código
         services.AddHttpClient<ILLMApiClient, LocalLlmClient>();
+        services.AddHttpClient<IEmbeddingClient, LocalLlmClient>();
         services.AddScoped<IRoutingAgentService, RoutingAgentService>();
+
+        // Registrar RAG
+        services.AddScoped<IReusoVectorRepository, ReusoVectorRepository>();
+        services.AddScoped<ISemanticSearchService, SemanticSearchService>();
 
         // Registrar Serviços do Gatekeeper (Épico 4)
         services.AddHttpClient<IBaGetSyncService, BaGetSyncService>();
