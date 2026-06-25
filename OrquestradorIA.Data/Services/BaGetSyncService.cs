@@ -11,12 +11,12 @@ namespace OrquestradorIA.Data.Services;
 public class BaGetSyncService : IBaGetSyncService
 {
     private readonly HttpClient _httpClient;
-    private readonly BaGetSettings _settings;
+    private readonly ISettingsManagerService _settingsManager;
 
-    public BaGetSyncService(HttpClient httpClient, IOptions<BaGetSettings> options)
+    public BaGetSyncService(HttpClient httpClient, ISettingsManagerService settingsManager)
     {
         _httpClient = httpClient;
-        _settings = options.Value;
+        _settingsManager = settingsManager;
     }
 
     public async Task<List<string>> GetProprietaryPackagesAsync()
@@ -25,7 +25,9 @@ public class BaGetSyncService : IBaGetSyncService
 
         try
         {
-            var url = $"{_settings.ServerUrl.TrimEnd('/')}/v3/query?q={_settings.PackagePrefix}";
+            var serverUrl = await _settingsManager.GetBaGetUrlAsync();
+            var packagePrefix = await _settingsManager.GetBaGetPackagePrefixAsync();
+            var url = $"{serverUrl.TrimEnd('/')}/query?q={packagePrefix}";
             var response = await _httpClient.GetAsync(url);
             
             if (!response.IsSuccessStatusCode)

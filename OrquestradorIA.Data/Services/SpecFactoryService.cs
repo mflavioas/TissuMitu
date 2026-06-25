@@ -10,13 +10,13 @@ public class SpecFactoryService : ISpecFactoryService
 {
     private readonly ILLMApiClient _llmClient;
     private readonly IFileSystemService _fileSystem;
-    private readonly WorkspaceSettings _workspaceSettings;
+    private readonly ISettingsManagerService _settingsManager;
 
-    public SpecFactoryService(ILLMApiClient llmClient, IFileSystemService fileSystem, IOptions<WorkspaceSettings> workspaceOptions)
+    public SpecFactoryService(ILLMApiClient llmClient, IFileSystemService fileSystem, ISettingsManagerService settingsManager)
     {
         _llmClient = llmClient;
         _fileSystem = fileSystem;
-        _workspaceSettings = workspaceOptions.Value;
+        _settingsManager = settingsManager;
     }
 
     public async Task<List<string>> GenerateSpecsAsync(string projetoId, string userIntent, string projectContext, List<string> approvedManifestosPaths)
@@ -40,13 +40,14 @@ Com base na Intenção do Usuário e no Contexto do Projeto, gere a Spec corresp
             var llmResponse = llmResult.TextoResposta;
 
             var manifestoFileName = Path.GetFileNameWithoutExtension(manifestoPath);
+            var basePath = await _settingsManager.GetWorkspacePathAsync();
             var specRelativePath = Path.Combine(
-                _workspaceSettings.ProjectsDirectoryName, 
+                "Projetos", // _workspaceSettings.ProjectsDirectoryName previously, now hardcoded or read from settings
                 projetoId, 
                 "Specs", 
                 $"spec_{manifestoFileName}.md");
             
-            var fullSpecPath = Path.Combine(_workspaceSettings.BasePath, specRelativePath);
+            var fullSpecPath = Path.Combine(basePath, specRelativePath);
 
             await _fileSystem.WriteTextAsync(fullSpecPath, llmResponse);
             generatedSpecsPaths.Add(fullSpecPath);

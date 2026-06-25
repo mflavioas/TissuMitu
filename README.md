@@ -16,6 +16,8 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 - **Observabilidade de LLMs:** Rastreamento em tempo real do tempo de execução e consumo exato de tokens (Prompt vs Completion) de cada requisição diretamente no SQLite.
 - **Loop Reverso de QA:** Ferramenta integrada de auditoria automatizada que permite ao desenvolvedor validar o código-fonte final contra as especificações `.md` geradas, recebendo feedback rigoroso do Arquiteto Virtual sobre coesão, Clean Architecture e cumprimento de escopo.
 - **Cálculo de ROI (Home Kanban):** Telemetria executiva no painel de projetos calculando o Retorno sobre o Investimento, exibindo estimativas de Tempo Humano Poupado usando o consumo de tokens.
+- **Pipeline de Execução Local (Esteira):** Integração com CLI de IA (ex: Aider) para codificar automaticamente o projeto lendo as especificações (`.md`) geradas de forma sequencial. Inclui painel de progresso Blazor com terminal virtual para logs em tempo real e auditoria completa no banco SQLite.
+- **Configurações Dinâmicas:** Tela de gerência e repositório centralizado no banco SQLite (`/configuracoes`) que permite modificar provedores de IA, URLs e executáveis em tempo real sem alterar binários ou arquivos de propriedade (.json).
 
 ## 🛠️ Tecnologias Utilizadas
 

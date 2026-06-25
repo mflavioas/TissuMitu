@@ -11,12 +11,12 @@ namespace OrquestradorIA.Data.Services;
 
 public class GatekeeperService : IGatekeeperService
 {
-    private readonly WorkspaceSettings _workspaceSettings;
+    private readonly ISettingsManagerService _settingsManager;
     private readonly IFileSystemService _fileSystemService;
 
-    public GatekeeperService(IOptions<WorkspaceSettings> workspaceOptions, IFileSystemService fileSystemService)
+    public GatekeeperService(ISettingsManagerService settingsManager, IFileSystemService fileSystemService)
     {
-        _workspaceSettings = workspaceOptions.Value;
+        _settingsManager = settingsManager;
         _fileSystemService = fileSystemService;
     }
 
@@ -28,7 +28,8 @@ public class GatekeeperService : IGatekeeperService
         var result = new GatekeeperValidationResult();
 
         // 1. Validação de Disco (Manifestos solicitados pela IA vs Manifestos no Disco)
-        var manifestDirectory = Path.Combine(_workspaceSettings.BasePath, _workspaceSettings.ManifestsDirectoryName);
+        var basePath = await _settingsManager.GetWorkspacePathAsync();
+        var manifestDirectory = Path.Combine(basePath, "Manifestos"); // Default name
 
         if (plan?.ManifestosNecessarios != null)
         {

@@ -6,17 +6,18 @@ namespace OrquestradorIA.Data.Services;
 
 public class FileSystemService : IFileSystemService
 {
-    private readonly string _basePath;
+    private readonly ISettingsManagerService _settingsManager;
 
-    public FileSystemService(IConfiguration configuration)
+    public FileSystemService(ISettingsManagerService settingsManager)
     {
-        _basePath = configuration["WorkspaceBasePath"] ?? @"C:\WorkspaceIA";
+        _settingsManager = settingsManager;
     }
 
-    public Task InitializeWorkspaceAsync()
+    public async Task InitializeWorkspaceAsync()
     {
-        var projetosPath = Path.Combine(_basePath, "Projetos");
-        var manifestosPath = Path.Combine(_basePath, "Manifestos");
+        var basePath = await _settingsManager.GetWorkspacePathAsync();
+        var projetosPath = Path.Combine(basePath, "Projetos");
+        var manifestosPath = Path.Combine(basePath, "Manifestos");
 
         if (!Directory.Exists(projetosPath))
         {
@@ -27,20 +28,18 @@ public class FileSystemService : IFileSystemService
         {
             Directory.CreateDirectory(manifestosPath);
         }
-
-        return Task.CompletedTask;
     }
 
     public async Task WriteTextAsync(string path, string content)
     {
-        var fullPath = GetFullPath(path);
+        var fullPath = await GetFullPathAsync(path);
         EnsureDirectoryExists(fullPath);
         await File.WriteAllTextAsync(fullPath, content);
     }
 
     public async Task<string> ReadTextAsync(string path)
     {
-        var fullPath = GetFullPath(path);
+        var fullPath = await GetFullPathAsync(path);
         if (!File.Exists(fullPath))
         {
             return string.Empty;
@@ -50,28 +49,29 @@ public class FileSystemService : IFileSystemService
 
     public async Task AppendLineAsync(string path, string line)
     {
-        var fullPath = GetFullPath(path);
+        var fullPath = await GetFullPathAsync(path);
         EnsureDirectoryExists(fullPath);
         await File.AppendAllLinesAsync(fullPath, new[] { line });
     }
 
-    public Task<string[]> GetFilesAsync(string path, string searchPattern = "*.*")
+    public async Task<string[]> GetFilesAsync(string path, string searchPattern = "*.*")
     {
-        var fullPath = GetFullPath(path);
+        var fullPath = await GetFullPathAsync(path);
         if (!Directory.Exists(fullPath))
         {
-            return Task.FromResult(System.Array.Empty<string>());
+            return System.Array.Empty<string>();
         }
-        return Task.FromResult(Directory.GetFiles(fullPath, searchPattern));
+        return Directory.GetFiles(fullPath, searchPattern);
     }
 
-    private string GetFullPath(string relativeOrAbsolutePath)
+    private async Task<string> GetFullPathAsync(string relativeOrAbsolutePath)
     {
         if (Path.IsPathRooted(relativeOrAbsolutePath))
         {
             return relativeOrAbsolutePath;
         }
-        return Path.Combine(_basePath, relativeOrAbsolutePath);
+        var basePath = await _settingsManager.GetWorkspacePathAsync();
+        return Path.Combine(basePath, relativeOrAbsolutePath);
     }
 
     private void EnsureDirectoryExists(string filePath)

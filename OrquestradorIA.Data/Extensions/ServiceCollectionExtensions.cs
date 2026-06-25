@@ -45,6 +45,10 @@ public static class ServiceCollectionExtensions
         // Registrar Repositórios Dapper
         services.AddScoped<IProjetoRepository, ProjetoRepository>();
         services.AddScoped<IChatHistoryRepository, ChatHistoryRepository>();
+        services.AddScoped<IConfiguracaoRepository, ConfiguracaoRepository>();
+
+        // Registrar Serviço de Configurações
+        services.AddScoped<ISettingsManagerService, SettingsManagerService>();
 
         // Registrar Serviço de File System
         services.AddScoped<IFileSystemService, FileSystemService>();
@@ -72,6 +76,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISpecFactoryService, SpecFactoryService>();
         services.AddScoped<IChatInteractionService, ChatInteractionService>();
         services.AddScoped<ICodeReviewService, CodeReviewService>();
+
+        // Registrar Serviços de Pipeline Local (Épico 13)
+        services.AddScoped<ICliRunnerService, CliRunnerService>();
+        services.AddScoped<IPipelineOrchestratorService, PipelineOrchestratorService>();
 
         return services;
     }

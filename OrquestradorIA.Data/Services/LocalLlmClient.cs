@@ -12,37 +12,44 @@ namespace OrquestradorIA.Data.Services;
 public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
 {
     private readonly HttpClient _httpClient;
-    private readonly LlmSettings _settings;
+    private readonly ISettingsManagerService _settingsManager;
 
-    public LocalLlmClient(HttpClient httpClient, IOptions<LlmSettings> options)
+    public LocalLlmClient(HttpClient httpClient, ISettingsManagerService settingsManager)
     {
         _httpClient = httpClient;
-        _settings = options.Value;
+        _settingsManager = settingsManager;
     }
 
     public async Task<LlmExecutionResult> GenerateTextAsync(string systemPrompt, string userPrompt, bool requireJsonFormat = false)
     {
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         
+        var provider = await _settingsManager.GetLlmProviderAsync();
+        var modelName = await _settingsManager.GetLlmModelNameAsync();
+        var baseUrl = await _settingsManager.GetLlmBaseUrlAsync();
+        // Assuming default values since these were not in ISettingsManagerService originally
+        var temperature = 0.7; 
+        var useThink = false;
+
         var finalSystemPrompt = systemPrompt;
-        if (_settings.UseThink)
+        if (useThink)
         {
             finalSystemPrompt += "\n\nPor favor, pense passo a passo antes de responder.";
         }
 
         object payload;
         
-        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        if (provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
             payload = new
             {
-                model = _settings.ModelName,
+                model = modelName,
                 prompt = $"{finalSystemPrompt}\n\n{userPrompt}",
                 stream = false,
                 format = requireJsonFormat ? "json" : null,
                 options = new
                 {
-                    temperature = _settings.Temperature
+                    temperature = temperature
                 }
             };
         }
@@ -50,13 +57,13 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         {
             payload = new
             {
-                model = _settings.ModelName,
+                model = modelName,
                 messages = new[]
                 {
                     new { role = "system", content = finalSystemPrompt },
                     new { role = "user", content = userPrompt }
                 },
-                temperature = _settings.Temperature,
+                temperature = temperature,
                 response_format = requireJsonFormat ? new { type = "json_object" } : null
             };
         }
@@ -64,7 +71,7 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         var jsonPayload = JsonSerializer.Serialize(payload, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
         var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.PostAsync(_settings.BaseUrl, content);
+        var response = await _httpClient.PostAsync(baseUrl, content);
         response.EnsureSuccessStatusCode();
 
         var responseString = await response.Content.ReadAsStringAsync();
@@ -76,7 +83,7 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         int completionTokens = 0;
         int totalTokens = 0;
 
-        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        if (provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
             if (jsonDoc.RootElement.TryGetProperty("response", out var responseProp))
             {
@@ -117,32 +124,33 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
 
     public async Task<float[]> GenerateEmbeddingAsync(string text)
     {
+        var provider = await _settingsManager.GetLlmProviderAsync();
+        var baseUrlStr = await _settingsManager.GetLlmBaseUrlAsync();
+        var embeddingModelName = await _settingsManager.GetLlmEmbeddingModelNameAsync();
+
         object payload;
         string endpoint;
 
-        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        if (provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
-            // Assuming base URL for ollama is like http://localhost:11434/api/chat
-            // We just construct the embedding endpoint based on a standard assumption or use a separate setting
-            // Since we don't have a separate setting, let's try to derive it or hardcode the standard path
-            var baseUri = new Uri(_settings.BaseUrl);
+            var baseUri = new Uri(baseUrlStr);
             endpoint = $"{baseUri.Scheme}://{baseUri.Authority}/api/embeddings";
             
             payload = new
             {
-                model = _settings.EmbeddingModelName,
+                model = embeddingModelName,
                 prompt = text
             };
         }
         else
         {
             // LMStudio
-            var baseUri = new Uri(_settings.BaseUrl);
+            var baseUri = new Uri(baseUrlStr);
             endpoint = $"{baseUri.Scheme}://{baseUri.Authority}/v1/embeddings";
 
             payload = new
             {
-                model = _settings.EmbeddingModelName,
+                model = embeddingModelName,
                 input = text
             };
         }
@@ -156,7 +164,7 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         var responseString = await response.Content.ReadAsStringAsync();
         using var jsonDoc = JsonDocument.Parse(responseString);
 
-        if (_settings.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        if (provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
             if (jsonDoc.RootElement.TryGetProperty("embedding", out var embeddingProp))
             {

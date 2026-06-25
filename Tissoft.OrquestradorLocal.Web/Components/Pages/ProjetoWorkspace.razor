@@ -20,6 +20,9 @@
             <button class="btn btn-outline-warning btn-sm me-2" @onclick="AbrirModalAuditoria">
                 <i class="bi bi-shield-check me-1"></i>Auditar Arquivo Fonte
             </button>
+            <button class="btn btn-outline-success btn-sm me-2" @onclick="IniciarEsteira" disabled="@PipelineOrchestratorService.IsRunning">
+                <i class="bi bi-play-circle me-1"></i>Iniciar Esteira
+            </button>
             <button class="btn btn-outline-info btn-sm me-2" @onclick="AbrirDocumentacao">
                 <i class="bi bi-file-earmark-text me-1"></i>📄 Ver Documentação
             </button>
@@ -37,6 +40,11 @@
         }
         else
         {
+            @if (PipelineOrchestratorService.CurrentSpecs.Any() || PipelineOrchestratorService.IsRunning)
+            {
+                <ExecutionPipelineView />
+            }
+
             @if (mensagens == null)
             {
                 <div class="d-flex justify-content-center">
@@ -163,6 +171,13 @@
     private bool showAuditModal = false;
     private string auditCodeFilePath = string.Empty;
     private string auditSpecFilePath = string.Empty;
+
+    private async Task IniciarEsteira()
+    {
+        if (projeto == null) return;
+        var repositorioAlvoPath = System.IO.Path.Combine("Projetos", ProjetoId);
+        await PipelineOrchestratorService.IniciarEsteiraAsync(ProjetoId, repositorioAlvoPath);
+    }
 
     private void AbrirModalAuditoria()
     {

@@ -1,0 +1,152 @@
+@page "/configuracoes"
+@using OrquestradorIA.Data.Services
+@inject ISettingsManagerService SettingsManager
+
+<PageTitle>Configurações Globais - SDD</PageTitle>
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0 text-secondary"><i class="bi bi-gear-fill me-2"></i>Configurações do Orquestrador</h3>
+    </div>
+
+    @if (showSuccessAlert)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>Configurações salvas com sucesso!
+            <button type="button" class="btn-close" @onclick="() => showSuccessAlert = false"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white pt-3 pb-0 border-bottom-0">
+            <ul class="nav nav-tabs" id="configTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="ia-tab" data-bs-toggle="tab" data-bs-target="#ia" type="button" role="tab" aria-controls="ia" aria-selected="true">🧠 Motor de IA</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="fs-tab" data-bs-toggle="tab" data-bs-target="#fs" type="button" role="tab" aria-controls="fs" aria-selected="false">📁 File System & CLI</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="integrations-tab" data-bs-toggle="tab" data-bs-target="#integrations" type="button" role="tab" aria-controls="integrations" aria-selected="false">📦 Integrações</button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body bg-light border-top-0">
+            <div class="tab-content" id="configTabsContent">
+                <!-- Aba IA -->
+                <div class="tab-pane fade show active p-3" id="ia" role="tabpanel" aria-labelledby="ia-tab">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Provedor de IA</label>
+                            <select class="form-select" @bind="LlmProvider">
+                                <option value="LMStudio">LM Studio (OpenAI Compatible)</option>
+                                <option value="Ollama">Ollama</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">URL Base da API</label>
+                            <input type="text" class="form-control" @bind="LlmBaseUrl" placeholder="http://localhost:1234/v1" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Nome do Modelo (Texto)</label>
+                            <input type="text" class="form-control" @bind="LlmModelName" placeholder="local-model" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Nome do Modelo (Embeddings)</label>
+                            <input type="text" class="form-control" @bind="LlmEmbeddingModelName" placeholder="nomic-embed-text" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba File System -->
+                <div class="tab-pane fade p-3" id="fs" role="tabpanel" aria-labelledby="fs-tab">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Diretório Base de Projetos</label>
+                            <input type="text" class="form-control" @bind="WorkspacePath" placeholder="C:\WorkspaceIA" />
+                            <div class="form-text">Caminho raiz onde os projetos e manifestos serão salvos.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Executável do CLI (Aider)</label>
+                            <input type="text" class="form-control" @bind="AiderExecutable" placeholder="aider" />
+                            <div class="form-text">Comando ou caminho completo para o Aider CLI.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba Integrações -->
+                <div class="tab-pane fade p-3" id="integrations" role="tabpanel" aria-labelledby="integrations-tab">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">URL do Servidor BaGet</label>
+                            <input type="text" class="form-control" @bind="BaGetUrl" placeholder="http://localhost:5000/v3/index.json" />
+                            <div class="form-text">Servidor NuGet privado para validação de pacotes proprietários.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Prefixo de Pacotes BaGet</label>
+                            <input type="text" class="form-control" @bind="BaGetPackagePrefix" placeholder="Tissoft" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white text-end p-3">
+            <button class="btn btn-primary" @onclick="SalvarConfiguracoes" disabled="@isSaving">
+                @if (isSaving)
+                {
+                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    <span>Salvando...</span>
+                }
+                else
+                {
+                    <i class="bi bi-save me-2"></i><span>Salvar Configurações</span>
+                }
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string LlmProvider = "";
+    private string LlmBaseUrl = "";
+    private string LlmModelName = "";
+    private string LlmEmbeddingModelName = "";
+    private string WorkspacePath = "";
+    private string BaGetUrl = "";
+    private string BaGetPackagePrefix = "";
+    private string AiderExecutable = "";
+
+    private bool isSaving = false;
+    private bool showSuccessAlert = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        LlmProvider = await SettingsManager.GetLlmProviderAsync();
+        LlmBaseUrl = await SettingsManager.GetLlmBaseUrlAsync();
+        LlmModelName = await SettingsManager.GetLlmModelNameAsync();
+        LlmEmbeddingModelName = await SettingsManager.GetLlmEmbeddingModelNameAsync();
+        WorkspacePath = await SettingsManager.GetWorkspacePathAsync();
+        BaGetUrl = await SettingsManager.GetBaGetUrlAsync();
+        BaGetPackagePrefix = await SettingsManager.GetBaGetPackagePrefixAsync();
+        AiderExecutable = await SettingsManager.GetAiderExecutableAsync();
+    }
+
+    private async Task SalvarConfiguracoes()
+    {
+        isSaving = true;
+        showSuccessAlert = false;
+        StateHasChanged();
+
+        await SettingsManager.SetLlmProviderAsync(LlmProvider);
+        await SettingsManager.SetLlmBaseUrlAsync(LlmBaseUrl);
+        await SettingsManager.SetLlmModelNameAsync(LlmModelName);
+        await SettingsManager.SetLlmEmbeddingModelNameAsync(LlmEmbeddingModelName);
+        await SettingsManager.SetWorkspacePathAsync(WorkspacePath);
+        await SettingsManager.SetBaGetUrlAsync(BaGetUrl);
+        await SettingsManager.SetBaGetPackagePrefixAsync(BaGetPackagePrefix);
+        await SettingsManager.SetAiderExecutableAsync(AiderExecutable);
+
+        isSaving = false;
+        showSuccessAlert = true;
+    }
+}

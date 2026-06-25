@@ -1,0 +1,118 @@
+@using OrquestradorIA.Data.Domain
+@using OrquestradorIA.Data.Services
+@inject IPipelineOrchestratorService PipelineOrchestratorService
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-robot me-2"></i>Pipeline de Execução (Aider)</h5>
+        @if (PipelineOrchestratorService.IsRunning)
+        {
+            <span class="badge bg-warning text-dark"><span class="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>Executando...</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary">Inativo</span>
+        }
+    </div>
+    <div class="card-body">
+        <!-- Barra de Progresso -->
+        <div class="mb-3">
+            @{
+                var percent = TotalSpecs > 0 ? (CompletedSpecs * 100) / TotalSpecs : 0;
+            }
+            <div class="d-flex justify-content-between mb-1 small text-muted">
+                <span>Progresso das Specs</span>
+                <span>@CompletedSpecs de @TotalSpecs concluídas (@percent%)</span>
+            </div>
+            <div class="progress" style="height: 20px;">
+                <div class="progress-bar progress-bar-striped @(PipelineOrchestratorService.IsRunning ? "progress-bar-animated" : "")" 
+                     role="progressbar" style="width: @percent%;" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">
+                </div>
+            </div>
+        </div>
+
+        <!-- Lista de Specs -->
+        <div class="row mb-3">
+            <div class="col-12">
+                <ul class="list-group list-group-flush border rounded" style="max-height: 150px; overflow-y: auto;">
+                    @foreach (var spec in PipelineOrchestratorService.CurrentSpecs)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                            <span>@spec.SpecFileName</span>
+                            @if (spec.Status == SpecExecutionStatus.Pendente)
+                            {
+                                <span class="badge bg-secondary rounded-pill" title="Pendente">⏳</span>
+                            }
+                            else if (spec.Status == SpecExecutionStatus.Executando)
+                            {
+                                <span class="badge bg-warning text-dark rounded-pill" title="Executando">⚙️</span>
+                            }
+                            else if (spec.Status == SpecExecutionStatus.Concluido)
+                            {
+                                <span class="badge bg-success rounded-pill" title="Concluído">✅</span>
+                            }
+                            else if (spec.Status == SpecExecutionStatus.Erro)
+                            {
+                                <span class="badge bg-danger rounded-pill" title="Erro">❌</span>
+                            }
+                        </li>
+                    }
+                    @if (PipelineOrchestratorService.CurrentSpecs.Count == 0)
+                    {
+                        <li class="list-group-item text-muted text-center py-2">Nenhuma spec na fila.</li>
+                    }
+                </ul>
+            </div>
+        </div>
+
+        <!-- Terminal Virtual -->
+        <div>
+            <label class="form-label small text-muted">Terminal Logs</label>
+            <textarea id="pipeline-terminal" readonly class="form-control font-monospace" style="background-color: #1e1e1e; color: #00ff00; height: 250px; resize: vertical; font-size: 0.85rem;" @bind="terminalLogs"></textarea>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string terminalLogs = "";
+    private int TotalSpecs => PipelineOrchestratorService.TotalSpecs;
+    private int CompletedSpecs => PipelineOrchestratorService.CompletedSpecs;
+
+    protected override void OnInitialized()
+    {
+        PipelineOrchestratorService.OnPipelineProgressChanged += UpdateState;
+        PipelineOrchestratorService.OnLogReceived += AppendLog;
+    }
+
+    private async void UpdateState()
+    {
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async void AppendLog(string log)
+    {
+        terminalLogs += log + Environment.NewLine;
+        await InvokeAsync(StateHasChanged);
+        await ScrollToBottom();
+    }
+
+    private async Task ScrollToBottom()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("eval", "var textarea = document.getElementById('pipeline-terminal'); if(textarea) { textarea.scrollTop = textarea.scrollHeight; }");
+        }
+        catch
+        {
+            // Ignore JS errors during prerendering or se JS não carregou
+        }
+    }
+
+    public void Dispose()
+    {
+        PipelineOrchestratorService.OnPipelineProgressChanged -= UpdateState;
+        PipelineOrchestratorService.OnLogReceived -= AppendLog;
+    }
+}

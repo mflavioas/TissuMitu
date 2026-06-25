@@ -52,9 +52,17 @@ public class SQLiteDbInitializer
             );
         ";
 
+        var createConfiguracoesTable = @"
+            CREATE TABLE IF NOT EXISTS Configuracoes (
+                Chave TEXT PRIMARY KEY,
+                Valor TEXT
+            );
+        ";
+
         connection.Execute(createProjetosTable);
         connection.Execute(createChatHistoryTable);
         connection.Execute(createCatalogoReusoTable);
+        connection.Execute(createConfiguracoesTable);
 
         // Auto-migrate ChatHistory for new observability columns
         var alterColumns = new[] { "TempoExecucaoMs", "PromptTokens", "CompletionTokens", "TotalTokens" };
