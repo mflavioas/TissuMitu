@@ -11,12 +11,23 @@ public class SpecFactoryService : ISpecFactoryService
     private readonly ILLMApiClient _llmClient;
     private readonly IFileSystemService _fileSystem;
     private readonly ISettingsManagerService _settingsManager;
+    private readonly IPromptTemplateService _promptTemplateService;
 
-    public SpecFactoryService(ILLMApiClient llmClient, IFileSystemService fileSystem, ISettingsManagerService settingsManager)
+    private const string DefaultSpecFactoryPrompt = @"Você é um Desenvolvedor Sênior responsável por criar a especificação técnica detalhada.
+Com base na Intenção do Usuário e no Contexto do Projeto, gere a Spec correspondente a ESTE Manifesto específico.
+
+# Contexto do Projeto
+{{ProjectContext}}
+
+# Manifesto Aprovado
+{{ManifestoContent}}";
+
+    public SpecFactoryService(ILLMApiClient llmClient, IFileSystemService fileSystem, ISettingsManagerService settingsManager, IPromptTemplateService promptTemplateService)
     {
         _llmClient = llmClient;
         _fileSystem = fileSystem;
         _settingsManager = settingsManager;
+        _promptTemplateService = promptTemplateService;
     }
 
     public async Task<List<string>> GenerateSpecsAsync(string projetoId, string userIntent, string projectContext, List<string> approvedManifestosPaths)
@@ -27,14 +38,13 @@ public class SpecFactoryService : ISpecFactoryService
         {
             var manifestoContent = await _fileSystem.ReadTextAsync(manifestoPath);
 
-            var systemPrompt = $@"Você é um Desenvolvedor Sênior responsável por criar a especificação técnica detalhada.
-Com base na Intenção do Usuário e no Contexto do Projeto, gere a Spec correspondente a ESTE Manifesto específico.
+            var parameters = new Dictionary<string, string>
+            {
+                { "ProjectContext", projectContext ?? string.Empty },
+                { "ManifestoContent", manifestoContent ?? string.Empty }
+            };
 
-# Contexto do Projeto
-{projectContext}
-
-# Manifesto Aprovado
-{manifestoContent}";
+            var systemPrompt = await _promptTemplateService.BuildPromptAsync("SpecFactoryPrompt.md", parameters, DefaultSpecFactoryPrompt);
 
             var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: false);
             var llmResponse = llmResult.TextoResposta;

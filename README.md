@@ -18,6 +18,7 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
 - **Cálculo de ROI (Home Kanban):** Telemetria executiva no painel de projetos calculando o Retorno sobre o Investimento, exibindo estimativas de Tempo Humano Poupado usando o consumo de tokens.
 - **Pipeline de Execução Local (Esteira):** Integração com CLI de IA (ex: Aider) para codificar automaticamente o projeto lendo as especificações (`.md`) geradas de forma sequencial. Inclui painel de progresso Blazor com terminal virtual para logs em tempo real e auditoria completa no banco SQLite.
 - **Configurações Dinâmicas:** Tela de gerência e repositório centralizado no banco SQLite (`/configuracoes`) que permite modificar provedores de IA, URLs e executáveis em tempo real sem alterar binários ou arquivos de propriedade (.json).
+- **Motor de Prompts Dinâmico (File-Based Templates):** Desacoplamento total das instruções da IA do código C#. Os prompts ("System Prompts") são lidos em tempo de execução a partir de arquivos Markdown locais, suportando hot-reload, interpolação nativa e mecanismo *failsafe* de auto-cura.
 
 ## 🛠️ Tecnologias Utilizadas
 

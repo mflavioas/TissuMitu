@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using OrquestradorIA.Data.Domain;
@@ -11,15 +12,28 @@ public class CodeReviewService : ICodeReviewService
     private readonly ILLMApiClient _llmClient;
     private readonly IFileSystemService _fileSystem;
     private readonly IChatHistoryRepository _chatHistoryRepository;
+    private readonly IPromptTemplateService _promptTemplateService;
+
+    private const string DefaultCodeReviewPrompt = @"Você é um Arquiteto e Revisor de Código Sênior. Sua tarefa é garantir que o desenvolvedor seguiu a especificação e manteve os padrões de Clean Architecture e SOLID. Leia a Especificação a seguir e compare com o Código Implementado. Aponte divergências, falhas de acoplamento ou falta de cumprimento dos critérios de aceite. Seja direto. Termine com o veredito: [APROVADO] ou [REPROVADO].
+
+# Especificação
+{{SpecContent}}
+
+# Código Implementado ({{FileName}})
+```csharp
+{{CodeContent}}
+```";
 
     public CodeReviewService(
         ILLMApiClient llmClient, 
         IFileSystemService fileSystem,
-        IChatHistoryRepository chatHistoryRepository)
+        IChatHistoryRepository chatHistoryRepository,
+        IPromptTemplateService promptTemplateService)
     {
         _llmClient = llmClient;
         _fileSystem = fileSystem;
         _chatHistoryRepository = chatHistoryRepository;
+        _promptTemplateService = promptTemplateService;
     }
 
     public async Task<string> ReviewCodeAgainstSpecAsync(string projetoId, string codeFilePath, string specFilePath)
@@ -32,17 +46,17 @@ public class CodeReviewService : ICodeReviewService
             return "Erro: Arquivo de código ou de especificação não encontrados ou vazios.";
         }
 
-        var systemPrompt = @"Você é um Arquiteto e Revisor de Código Sênior. Sua tarefa é garantir que o desenvolvedor seguiu a especificação e manteve os padrões de Clean Architecture e SOLID. Leia a Especificação a seguir e compare com o Código Implementado. Aponte divergências, falhas de acoplamento ou falta de cumprimento dos critérios de aceite. Seja direto. Termine com o veredito: [APROVADO] ou [REPROVADO].";
+        var parameters = new Dictionary<string, string>
+        {
+            { "SpecContent", specContent },
+            { "CodeContent", codeContent },
+            { "FileName", Path.GetFileName(codeFilePath) }
+        };
 
-        var userPrompt = $@"# Especificação
-{specContent}
+        var systemPrompt = await _promptTemplateService.BuildPromptAsync("CodeReviewPrompt.md", parameters, DefaultCodeReviewPrompt);
 
-# Código Implementado ({Path.GetFileName(codeFilePath)})
-```csharp
-{codeContent}
-```";
-
-        var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userPrompt, requireJsonFormat: false);
+        // O LLM agora receberá toda a instrução no System Prompt (ou enviamos vazio no user prompt)
+        var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, "Analise o código conforme as instruções do sistema.", requireJsonFormat: false);
 
         var auditChat = new ChatHistory
         {

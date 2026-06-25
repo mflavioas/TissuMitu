@@ -50,6 +50,9 @@ public static class ServiceCollectionExtensions
         // Registrar Serviço de Configurações
         services.AddScoped<ISettingsManagerService, SettingsManagerService>();
 
+        // Registrar Motor de Prompts Baseados em Arquivo
+        services.AddSingleton<IPromptTemplateService, PromptTemplateService>();
+
         // Registrar Serviço de File System
         services.AddScoped<IFileSystemService, FileSystemService>();
 

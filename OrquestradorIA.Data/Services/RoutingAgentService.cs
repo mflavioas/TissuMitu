@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 using OrquestradorIA.Data.Domain;
@@ -8,10 +9,31 @@ namespace OrquestradorIA.Data.Services;
 public class RoutingAgentService : IRoutingAgentService
 {
     private readonly ILLMApiClient _llmClient;
+    private readonly IPromptTemplateService _promptTemplateService;
 
-    public RoutingAgentService(ILLMApiClient llmClient)
+    private const string DefaultRoutingPrompt = @"Você é um Arquiteto Roteador de Software Sênior. 
+Sua responsabilidade é analisar a intenção do usuário e determinar quais manifestos e ferramentas serão necessários para implementar a solução.
+
+# Contexto do Projeto
+{{ProjectContextMarkdown}}
+
+# Catálogo de Reuso
+{{ReuseCatalogMarkdown}}
+
+# Catálogo de Manifestos Disponíveis
+{{ManifestCatalogMarkdown}}
+
+Você deve retornar ESTRITAMENTE um JSON no seguinte formato (e nada mais):
+{
+    ""ManifestosNecessarios"": [""nome_do_manifesto_1"", ""nome_do_manifesto_2""],
+    ""FerramentasSugeridas"": [""ferramenta_1"", ""ferramenta_2""],
+    ""Analise"": ""Sua análise breve e direta justificando as escolhas.""
+}";
+
+    public RoutingAgentService(ILLMApiClient llmClient, IPromptTemplateService promptTemplateService)
     {
         _llmClient = llmClient;
+        _promptTemplateService = promptTemplateService;
     }
 
     public async Task<RoutingResult> EvaluateIntentAsync(
@@ -20,24 +42,14 @@ public class RoutingAgentService : IRoutingAgentService
         string reuseCatalogMarkdown, 
         string manifestCatalogMarkdown)
     {
-        var systemPrompt = $@"Você é um Arquiteto Roteador de Software Sênior. 
-Sua responsabilidade é analisar a intenção do usuário e determinar quais manifestos e ferramentas serão necessários para implementar a solução.
+        var parameters = new Dictionary<string, string>
+        {
+            { "ProjectContextMarkdown", projectContextMarkdown ?? string.Empty },
+            { "ReuseCatalogMarkdown", reuseCatalogMarkdown ?? string.Empty },
+            { "ManifestCatalogMarkdown", manifestCatalogMarkdown ?? string.Empty }
+        };
 
-# Contexto do Projeto
-{projectContextMarkdown}
-
-# Catálogo de Reuso
-{reuseCatalogMarkdown}
-
-# Catálogo de Manifestos Disponíveis
-{manifestCatalogMarkdown}
-
-Você deve retornar ESTRITAMENTE um JSON no seguinte formato (e nada mais):
-{{
-    ""ManifestosNecessarios"": [""nome_do_manifesto_1"", ""nome_do_manifesto_2""],
-    ""FerramentasSugeridas"": [""ferramenta_1"", ""ferramenta_2""],
-    ""Analise"": ""Sua análise breve e direta justificando as escolhas.""
-}}";
+        var systemPrompt = await _promptTemplateService.BuildPromptAsync("RoutingAgentPrompt.md", parameters, DefaultRoutingPrompt);
 
         var llmResult = await _llmClient.GenerateTextAsync(systemPrompt, userIntent, requireJsonFormat: true);
         var responseJson = llmResult.TextoResposta;
