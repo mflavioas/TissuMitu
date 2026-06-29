@@ -27,4 +27,7 @@ public interface ISettingsManagerService
 
     Task<string> GetAiderExecutableAsync();
     Task SetAiderExecutableAsync(string aiderExecutable);
+
+    Task<string> GetGitHubCopilotTokenAsync();
+    Task SetGitHubCopilotTokenAsync(string token);
 }

@@ -70,6 +70,10 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IEmbeddingClient, LocalLlmClient>();
         services.AddScoped<IRoutingAgentService, RoutingAgentService>();
 
+        // Registrar Criptografia e Autenticação OAuth
+        services.AddSingleton<IEncryptionService, EncryptionService>();
+        services.AddHttpClient<IGitHubAuthService, GitHubAuthService>();
+
         // Registrar RAG
         services.AddScoped<IReusoVectorRepository, ReusoVectorRepository>();
         services.AddScoped<ISemanticSearchService, SemanticSearchService>();

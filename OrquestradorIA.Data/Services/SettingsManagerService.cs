@@ -6,10 +6,12 @@ namespace OrquestradorIA.Data.Services;
 public class SettingsManagerService : ISettingsManagerService
 {
     private readonly IConfiguracaoRepository _configuracaoRepository;
+    private readonly IEncryptionService _encryptionService;
 
-    public SettingsManagerService(IConfiguracaoRepository configuracaoRepository)
+    public SettingsManagerService(IConfiguracaoRepository configuracaoRepository, IEncryptionService encryptionService)
     {
         _configuracaoRepository = configuracaoRepository;
+        _encryptionService = encryptionService;
     }
 
     public Task<string> GetLlmProviderAsync() => _configuracaoRepository.ObterAsync("Llm_Provider", "LMStudio");
@@ -35,4 +37,16 @@ public class SettingsManagerService : ISettingsManagerService
 
     public Task<string> GetAiderExecutableAsync() => _configuracaoRepository.ObterAsync("Aider_Executable", "aider");
     public Task SetAiderExecutableAsync(string aiderExecutable) => _configuracaoRepository.SalvarAsync("Aider_Executable", aiderExecutable);
+
+    public async Task<string> GetGitHubCopilotTokenAsync() 
+    {
+        var cipherText = await _configuracaoRepository.ObterAsync("GitHub_CopilotToken", string.Empty);
+        return _encryptionService.Decrypt(cipherText);
+    }
+    
+    public Task SetGitHubCopilotTokenAsync(string token) 
+    {
+        var cipherText = _encryptionService.Encrypt(token);
+        return _configuracaoRepository.SalvarAsync("GitHub_CopilotToken", cipherText);
+    }
 }

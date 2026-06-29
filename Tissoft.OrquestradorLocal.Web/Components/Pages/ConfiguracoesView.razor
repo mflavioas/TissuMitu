@@ -1,6 +1,7 @@
 @page "/configuracoes"
 @using OrquestradorIA.Data.Services
 @inject ISettingsManagerService SettingsManager
+@inject IGitHubAuthService GitHubAuthService
 
 <PageTitle>Configurações Globais - SDD</PageTitle>
 
@@ -41,6 +42,7 @@
                             <select class="form-select" @bind="LlmProvider">
                                 <option value="LMStudio">LM Studio (OpenAI Compatible)</option>
                                 <option value="Ollama">Ollama</option>
+                                <option value="GitHub Copilot">GitHub Copilot Enterprise</option>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -55,6 +57,45 @@
                             <label class="form-label">Nome do Modelo (Embeddings)</label>
                             <input type="text" class="form-control" @bind="LlmEmbeddingModelName" placeholder="nomic-embed-text" />
                         </div>
+                        
+                        @if (LlmProvider == "GitHub Copilot")
+                        {
+                            <div class="col-md-12 mt-3 p-3 bg-white rounded border border-info shadow-sm">
+                                <h5 class="text-info"><i class="bi bi-github me-2"></i>Autenticação Corporativa (Copilot)</h5>
+                                @if (string.IsNullOrEmpty(CopilotToken))
+                                {
+                                    <p class="text-muted small">Sua conta corporativa não está vinculada ou o token expirou.</p>
+                                    @if (deviceFlowResponse != null)
+                                    {
+                                        <div class="alert alert-warning">
+                                            <strong>Código de Autorização:</strong> <span class="fs-4 fw-bold">@deviceFlowResponse.UserCode</span> <br/>
+                                            Acesse <a href="@deviceFlowResponse.VerificationUri" target="_blank">@deviceFlowResponse.VerificationUri</a> e insira o código acima.
+                                        </div>
+                                        <button class="btn btn-outline-info" disabled>
+                                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                            Aguardando Autorização (polling)...
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-dark" @onclick="IniciarLoginCopilot" disabled="@isInitiatingLogin">
+                                            @if (isInitiatingLogin)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                            }
+                                            <i class="bi bi-box-arrow-in-right me-2"></i>Conectar via GitHub
+                                        </button>
+                                    }
+                                }
+                                else
+                                {
+                                    <div class="alert alert-success">
+                                        <i class="bi bi-shield-lock-fill me-2"></i>Conta vinculada com sucesso! Token seguro criptografado via DPAPI.
+                                    </div>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="DesconectarCopilot">Desconectar Conta</button>
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
 
@@ -115,9 +156,14 @@
     private string BaGetUrl = "";
     private string BaGetPackagePrefix = "";
     private string AiderExecutable = "";
+    private string CopilotToken = "";
 
     private bool isSaving = false;
     private bool showSuccessAlert = false;
+    
+    private DeviceFlowResponse? deviceFlowResponse;
+    private bool isInitiatingLogin = false;
+    private bool isPolling = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -129,6 +175,7 @@
         BaGetUrl = await SettingsManager.GetBaGetUrlAsync();
         BaGetPackagePrefix = await SettingsManager.GetBaGetPackagePrefixAsync();
         AiderExecutable = await SettingsManager.GetAiderExecutableAsync();
+        CopilotToken = await SettingsManager.GetGitHubCopilotTokenAsync();
     }
 
     private async Task SalvarConfiguracoes()
@@ -148,5 +195,55 @@
 
         isSaving = false;
         showSuccessAlert = true;
+    }
+
+    private async Task IniciarLoginCopilot()
+    {
+        isInitiatingLogin = true;
+        StateHasChanged();
+        try
+        {
+            deviceFlowResponse = await GitHubAuthService.InitiateDeviceFlowAsync();
+            _ = PollForTokenAsync(); 
+        }
+        catch (Exception)
+        {
+            deviceFlowResponse = null;
+        }
+        finally
+        {
+            isInitiatingLogin = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PollForTokenAsync()
+    {
+        if (deviceFlowResponse == null || isPolling) return;
+        isPolling = true;
+        StateHasChanged();
+
+        try
+        {
+            CopilotToken = await GitHubAuthService.PollForAccessTokenAsync(deviceFlowResponse);
+            await SettingsManager.SetGitHubCopilotTokenAsync(CopilotToken);
+            deviceFlowResponse = null;
+        }
+        catch (Exception)
+        {
+            deviceFlowResponse = null;
+        }
+        finally
+        {
+            isPolling = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DesconectarCopilot()
+    {
+        CopilotToken = string.Empty;
+        await SettingsManager.SetGitHubCopilotTokenAsync(string.Empty);
+        StateHasChanged();
     }
 }

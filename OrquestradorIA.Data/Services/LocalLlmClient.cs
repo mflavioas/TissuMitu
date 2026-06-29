@@ -53,7 +53,7 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
                 }
             };
         }
-        else // LMStudio / Padrão OpenAI
+        else // LMStudio ou GitHub Copilot
         {
             payload = new
             {
@@ -71,7 +71,18 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         var jsonPayload = JsonSerializer.Serialize(payload, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
         var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.PostAsync(baseUrl, content);
+        var request = new HttpRequestMessage(HttpMethod.Post, baseUrl) { Content = content };
+
+        if (provider.Equals("GitHub Copilot", StringComparison.OrdinalIgnoreCase))
+        {
+            var token = await _settingsManager.GetGitHubCopilotTokenAsync();
+            if (!string.IsNullOrEmpty(token))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+        }
+
+        var response = await _httpClient.SendAsync(request);
         response.EnsureSuccessStatusCode();
 
         var responseString = await response.Content.ReadAsStringAsync();
@@ -144,7 +155,7 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         }
         else
         {
-            // LMStudio
+            // LMStudio / GitHub Copilot
             var baseUri = new Uri(baseUrlStr);
             endpoint = $"{baseUri.Scheme}://{baseUri.Authority}/v1/embeddings";
 
@@ -158,7 +169,18 @@ public class LocalLlmClient : ILLMApiClient, IEmbeddingClient
         var jsonPayload = JsonSerializer.Serialize(payload, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
         var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.PostAsync(endpoint, content);
+        var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
+
+        if (provider.Equals("GitHub Copilot", StringComparison.OrdinalIgnoreCase))
+        {
+            var token = await _settingsManager.GetGitHubCopilotTokenAsync();
+            if (!string.IsNullOrEmpty(token))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+        }
+
+        var response = await _httpClient.SendAsync(request);
         response.EnsureSuccessStatusCode();
 
         var responseString = await response.Content.ReadAsStringAsync();
