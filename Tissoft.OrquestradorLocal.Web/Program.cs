@@ -19,6 +19,16 @@ builder.Services.AddOrquestradorDataServices();
 
 var app = builder.Build();
 
+// Inicializar Banco de Dados e Workspace
+using (var scope = app.Services.CreateScope())
+{
+    var dbInitializer = scope.ServiceProvider.GetRequiredService<OrquestradorIA.Data.Data.SQLiteDbInitializer>();
+    dbInitializer.InitializeDatabase();
+    
+    var fileSystem = scope.ServiceProvider.GetRequiredService<OrquestradorIA.Data.Services.IFileSystemService>();
+    await fileSystem.InitializeWorkspaceAsync();
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

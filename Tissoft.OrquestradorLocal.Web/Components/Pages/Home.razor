@@ -10,8 +10,16 @@
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2 class="text-secondary">Meus Projetos</h2>
-        <button class="btn btn-primary" @onclick="CriarNovoProjeto">
-            <i class="bi bi-plus-circle me-2"></i>Novo Projeto (Nova Task)
+        <button class="btn btn-primary" @onclick="CriarNovoProjeto" disabled="@isCreatingProject">
+            @if (isCreatingProject)
+            {
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                <span>Criando...</span>
+            }
+            else
+            {
+                <i class="bi bi-plus-circle me-2"></i><span>Novo Projeto (Nova Task)</span>
+            }
         </button>
     </div>
 
@@ -92,6 +100,7 @@
 
 @code {
     private IEnumerable<ProjetoTelemetriaDto>? projetos;
+    private bool isCreatingProject = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -105,15 +114,26 @@
 
     private async Task CriarNovoProjeto()
     {
-        var novoProjeto = new Projeto
-        {
-            Nome = $"Novo Projeto {DateTime.Now:yyyyMMddHHmmss}",
-            Status = "Ideação",
-            DataCriacao = DateTime.UtcNow
-        };
+        isCreatingProject = true;
+        StateHasChanged();
 
-        await ProjetoRepository.InserirAsync(novoProjeto);
-        NavigationManager.NavigateTo($"/workspace/{novoProjeto.Id}");
+        try
+        {
+            var novoProjeto = new Projeto
+            {
+                Nome = $"Novo Projeto {DateTime.Now:yyyyMMddHHmmss}",
+                Status = "Ideação",
+                DataCriacao = DateTime.UtcNow
+            };
+
+            await ProjetoRepository.InserirAsync(novoProjeto);
+            NavigationManager.NavigateTo($"/workspace/{novoProjeto.Id}");
+        }
+        finally
+        {
+            isCreatingProject = false;
+            StateHasChanged();
+        }
     }
 
     private void AbrirProjeto(string projetoId)

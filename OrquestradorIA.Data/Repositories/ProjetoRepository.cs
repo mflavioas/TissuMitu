@@ -5,22 +5,22 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using OrquestradorIA.Data.Domain;
+using OrquestradorIA.Data.Data;
 
 namespace OrquestradorIA.Data.Repositories;
 
 public class ProjetoRepository : IProjetoRepository
 {
-    private readonly string _connectionString;
+    private readonly IDbConnectionFactory _connectionFactory;
 
-    public ProjetoRepository(IConfiguration configuration)
+    public ProjetoRepository(IDbConnectionFactory connectionFactory)
     {
-        _connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? @"Data Source=C:\WorkspaceIA\orquestrador.sqlite";
+        _connectionFactory = connectionFactory;
     }
 
     private IDbConnection CreateConnection()
     {
-        return new SqliteConnection(_connectionString);
+        return _connectionFactory.CreateConnection();
     }
 
     public async Task<IEnumerable<Projeto>> ObterTodosAsync()
@@ -46,7 +46,7 @@ public class ProjetoRepository : IProjetoRepository
         var result = await connection.QueryAsync<Projeto, int, long, int, ProjetoTelemetriaDto>(
             sql,
             (projeto, totalTokens, tempoMs, intCount) => new ProjetoTelemetriaDto(projeto, totalTokens, tempoMs, intCount),
-            splitOn: "TotalTokensConsumidos"
+            splitOn: "TotalTokensConsumidos,TempoTotalProcessamentoIAs,QuantidadeInteracoes"
         );
 
         return result;

@@ -5,22 +5,22 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using OrquestradorIA.Data.Domain;
+using OrquestradorIA.Data.Data;
 
 namespace OrquestradorIA.Data.Repositories;
 
 public class ChatHistoryRepository : IChatHistoryRepository
 {
-    private readonly string _connectionString;
+    private readonly IDbConnectionFactory _connectionFactory;
 
-    public ChatHistoryRepository(IConfiguration configuration)
+    public ChatHistoryRepository(IDbConnectionFactory connectionFactory)
     {
-        _connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? @"Data Source=C:\WorkspaceIA\orquestrador.sqlite";
+        _connectionFactory = connectionFactory;
     }
 
     private IDbConnection CreateConnection()
     {
-        return new SqliteConnection(_connectionString);
+        return _connectionFactory.CreateConnection();
     }
 
     public async Task<IEnumerable<ChatHistory>> ObterPorProjetoAsync(string projetoId)

@@ -1,6 +1,16 @@
-﻿<Router AppAssembly="typeof(Program).Assembly">
+<Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
+    <NotFound>
+        <PageTitle>Página não encontrada</PageTitle>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <div class="container text-center mt-5">
+                <h1 class="text-danger">404</h1>
+                <p>Desculpe, não encontramos nada neste endereço.</p>
+                <a href="" class="btn btn-primary">Voltar ao Início</a>
+            </div>
+        </LayoutView>
+    </NotFound>
 </Router>

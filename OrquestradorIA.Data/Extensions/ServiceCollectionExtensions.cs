@@ -39,6 +39,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddOrquestradorDataServices(this IServiceCollection services)
     {
+        // Registrar fábrica de conexões
+        services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
+
         // Registrar infraestrutura de banco de dados
         services.AddTransient<SQLiteDbInitializer>();
 

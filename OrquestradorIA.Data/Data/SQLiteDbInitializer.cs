@@ -6,17 +6,26 @@ namespace OrquestradorIA.Data.Data;
 
 public class SQLiteDbInitializer
 {
-    private readonly string _connectionString;
+    private readonly IDbConnectionFactory _connectionFactory;
 
-    public SQLiteDbInitializer(IConfiguration configuration)
+    public SQLiteDbInitializer(IDbConnectionFactory connectionFactory)
     {
-        _connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? @"Data Source=C:\WorkspaceIA\orquestrador.sqlite";
+        _connectionFactory = connectionFactory;
     }
 
     public void InitializeDatabase()
     {
-        using var connection = new SqliteConnection(_connectionString);
+        var builder = new SqliteConnectionStringBuilder(_connectionFactory.ConnectionString);
+        if (!string.IsNullOrEmpty(builder.DataSource))
+        {
+            var directory = System.IO.Path.GetDirectoryName(builder.DataSource);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                System.IO.Directory.CreateDirectory(directory);
+            }
+        }
+
+        using var connection = _connectionFactory.CreateConnection();
         connection.Open();
 
         var createProjetosTable = @"
