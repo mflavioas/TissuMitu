@@ -11,7 +11,7 @@ public class SqliteConnectionFactory : IDbConnectionFactory
     public SqliteConnectionFactory(IConfiguration configuration)
     {
         _connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? @"Data Source=C:\WorkspaceIA\orquestrador.sqlite";
+            ?? @"Data Source=WorkspaceIA/orquestrador.sqlite";
     }
 
     public IDbConnection CreateConnection()

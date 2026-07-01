@@ -48,7 +48,7 @@ Este projeto visa ajudar times a automatizar a documentação e o roteamento de 
     "EmbeddingModelName": "nomic-embed-text"
   },
   "WorkspaceSettings": {
-    "BasePath": "C:\\WorkspaceIA"
+    "BasePath": "WorkspaceIA"
   }
 }
 

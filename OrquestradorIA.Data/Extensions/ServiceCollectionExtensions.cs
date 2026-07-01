@@ -65,8 +65,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStaticAnalyzerOrchestrator, StaticAnalyzerOrchestrator>();
 
         // Registrar Serviços do Motor de Inferência e Roteamento (Épico 3)
-        // Requer configuração no appsettings.json ou via código
-        services.AddHttpClient<ILLMApiClient, LocalLlmClient>();
+        // Cache em memória para o CopilotLlmClient
+        services.AddMemoryCache();
+        
+        services.AddHttpClient<LocalLlmClient>();
+        services.AddHttpClient<CopilotLlmClient>();
+        services.AddScoped<ILLMApiClient, DynamicLlmClient>();
+        
         services.AddHttpClient<IEmbeddingClient, LocalLlmClient>();
         services.AddScoped<IRoutingAgentService, RoutingAgentService>();
 
